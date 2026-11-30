@@ -227,7 +227,15 @@ td.rmc:hover .rm-add{color:#6D28D9}
 .rm-item-head{display:flex;align-items:center;gap:9px;margin-bottom:3px}
 .rm-item-date{font-size:11.5px;font-weight:800;color:#6D28D9}
 .rm-item-by{font-size:11px;color:var(--mut)}
-.rm-del{margin-left:auto;border:0;background:transparent;color:#C0C5D6;font-size:12px;cursor:pointer}
+.rm-ed{margin-left:auto;border:0;background:transparent;color:#6D28D9;font-size:11px;font-weight:700;cursor:pointer}
+.rm-ed:hover{text-decoration:underline}
+.rm-edit{display:grid;grid-template-columns:150px 1fr;gap:6px;margin-top:4px}
+.rm-edit input,.rm-edit textarea{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;font-family:inherit;width:100%}
+.rm-edit textarea{grid-column:1/-1;resize:vertical}
+.rm-ed-btns{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+.rm-ed-save{border:0;border-radius:8px;background:linear-gradient(135deg,#6366F1,#8B5CF6);color:#fff;font-weight:800;font-size:12px;padding:6px 14px;cursor:pointer}
+.rm-edited{font-size:10.5px;color:var(--mut);margin-top:3px;font-style:italic}
+.rm-del{border:0;background:transparent;color:#C0C5D6;font-size:12px;cursor:pointer}
 .rm-del:hover{color:#DC2626}
 .rm-item-text{font-size:12.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
 .rm-empty{padding:20px;text-align:center;color:var(--mut);font-size:12.5px}
@@ -828,12 +836,13 @@ const SHARE_ON=!!(SUPA_URL&&SUPA_KEY);
      't4' Pipeline stage table   't5' Mode table   't6' LR status table
      'drill'    clicking numbers to see the packets    'download'  CSV downloads
      'remarks'  adding lane remarks in table 2 (they can still read them)
+   remarksManage:true → can edit and delete anyone's lane remarks (admins always can; nobody else can, not even the author).
    Example: hide:['value','download']  → sees everything except the value KPI and the CSV buttons.
    Keep the quotes, colons and commas exactly as below. Login emails are not case-sensitive. */
 const AUTH_USERS={
   'gowri.shankar@shadowfax.in':{hash:'e7a4f697243de4b05792cd33ad8f38bca8baab92b7e7dd6b95ae335d9a3c593f', name:'Gowri Shankar', isAdmin:true, hide:[]},
   'abhay.singh7@shadowfax.in':{hash:'22323aef0390363ad9321c5e69bb8ff7a0236c016ff70e9dab5027f9cf2fd470', name:'Abhay Singh', isAdmin:false, hide:[]},
-  'rahul.gautam@shadowfax.in':{hash:'dfcc3693a49bee5cc7aedbcda1214cb72ab0a1177ed45829afe7436d1990f3d3', name:'Rahul Gautam', isAdmin:false, hide:[]},
+  'rahul.gautam@shadowfax.in':{hash:'dfcc3693a49bee5cc7aedbcda1214cb72ab0a1177ed45829afe7436d1990f3d3', name:'Rahul Gautam', isAdmin:false, remarksManage:true, hide:[]},
   'sachin.r1@shadowfax.in':{hash:'7e99a1a6348f7ae7fcee8950407c8a43d505e9d82de3fdbfacb08256bc2e1e9c', name:'Sachin', isAdmin:false, hide:[]},
   'anup.pandey1@shadowfax.in':{hash:'6a16b1ab5845aef4fd4727959858198a0fd1272fc578f6f64a3f9f0ac09d611a', name:'Anup Pandey', isAdmin:true, hide:[]},
   'valmiki.rohit@shadowfax.in':{hash:'a066ea334ebfb2e9bea7c62def7814114c5030ba3e718c2f2a7f11b4bdcf1fd3', name:'Valmiki Rohit', isAdmin:false, hide:[]},
@@ -848,7 +857,7 @@ const SESSION_KEY='b2b-pendency-user';
 let HIDE=new Set();
 const can=k=>!HIDE.has(k);
 const ACT_TABLE='b2b_pendency_activity';
-let USER=null,IS_ADMIN=false,USER_NAME='';
+let USER=null,IS_ADMIN=false,USER_NAME='',RM_MANAGE=false;
 let SB=null;
 async function supa(){
   if(SB)return SB;
@@ -968,7 +977,7 @@ async function fp(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEn
 $('#logout').onclick=async()=>{logAct('logout');lsSet(SESSION_KEY,null);await sleep(300);location.reload()};
 async function enter(email,how){
   const u=AUTH[email];
-  USER={email};USER_NAME=u.name||email;IS_ADMIN=!!u.isAdmin;HIDE=new Set(IS_ADMIN?[]:(u.hide||[]));
+  USER={email};USER_NAME=u.name||email;IS_ADMIN=!!u.isAdmin;RM_MANAGE=IS_ADMIN||!!u.remarksManage;HIDE=new Set(IS_ADMIN?[]:(u.hide||[]));
   $('#pUser').innerHTML=`<span class="av">${esc(USER_NAME.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase())}</span>${esc(USER_NAME)}`;
   $('#pUser').title=email;
   document.querySelectorAll('.adm').forEach(el=>el.style.display=IS_ADMIN?'inline-block':'none');
@@ -1009,16 +1018,16 @@ $('#usrBtn').onclick=async()=>{
   try{const {data}=await SB.from(ACT_TABLE).select('email,created_at,action').in('action',['login','open']).order('created_at',{ascending:false}).limit(5000);
     UM.last=new Map();(data||[]).forEach(r=>{if(!UM.last.has(r.email))UM.last.set(r.email,r.created_at)});drawUsers()}catch(_){}
 };
-function userList(){return Object.entries(AUTH).map(([e,u])=>({e,n:u.name||e,a:!!u.isAdmin,h:u.isAdmin?[]:(u.hide||[])}))
+function userList(){return Object.entries(AUTH).map(([e,u])=>({e,n:u.name||e,a:!!u.isAdmin,rm:!!u.remarksManage,h:u.isAdmin?[]:(u.hide||[])}))
   .filter(o=>!UM.q||(o.e+' '+o.n).toUpperCase().includes(UM.q)).sort((x,y)=>(y.a-x.a)||x.n.localeCompare(y.n))}
 function drawUsers(){
-  const L=userList(),sees=o=>o.a?'Everything + upload, users, activity log':!o.h.length?'Everything':'All except: '+o.h.map(k=>(AREAS.find(a=>a.k===k)||{l:k}).l).join(', ');
+  const L=userList(),sees=o=>o.a?'Everything + upload, users, activity log':(!o.h.length?'Everything':'All except: '+o.h.map(k=>(AREAS.find(a=>a.k===k)||{l:k}).l).join(', '))+(o.rm?' · edits/deletes lane remarks':'');
   let h=`<div class="uform"><h4>➕ Add or change a user</h4>
     <div class="uhelp">Fill this in, press <b>Copy line</b>, then in GitHub open <b>index.html</b> → ✏️ edit → search <code>const AUTH_USERS</code> → paste the line inside the list (to change someone, replace their line) → <b>Commit changes</b>. The new login works about a minute later.</div>
     <label>Name<input id="uN" placeholder="Full name"></label>
     <label>Email (login)<input id="uE" placeholder="name@shadowfax.in"></label>
     <label>Password<input id="uP" placeholder="e.g. Welcome@123"></label>
-    <label>Role<select id="uR"><option value="0">User</option><option value="1">Admin (can upload)</option></select></label>
+    <label>Role<select id="uR"><option value="0">User</option><option value="2">User + edit/delete lane remarks</option><option value="1">Admin (can upload)</option></select></label>
     <div class="uareas" id="uA"><b>Can see (untick to hide)</b>${AREAS.map(a=>`<label><input type="checkbox" value="${a.k}" checked>${a.l}</label>`).join('')}</div>
     <div class="ucode"><code id="uC"></code><button id="uCopy">Copy line</button></div></div>`;
   h+=`<div class="tw"><table><thead><tr><th>#</th><th>Name</th><th>Login email</th><th>Role</th><th>Can see</th><th>Last login</th></tr></thead><tbody>${
@@ -1033,7 +1042,7 @@ function drawUsers(){
   const line=async()=>{const ad=$('#uR').value==='1',hide=ad?[]:[...$('#uA').querySelectorAll('input')].filter(x=>!x.checked).map(x=>x.value);
     $('#uA').style.opacity=ad?.4:1;
     const pw=$('#uP').value;
-    $('#uC').textContent=`  ${q(($('#uE').value||'name@shadowfax.in').trim().toLowerCase())}:{hash:${q(pw?await hashPw(pw):'type a password first')}, name:${q($('#uN').value||'Full Name')}, isAdmin:${ad}, hide:[${hide.map(q).join(',')}]},`};
+    $('#uC').textContent=`  ${q(($('#uE').value||'name@shadowfax.in').trim().toLowerCase())}:{hash:${q(pw?await hashPw(pw):'type a password first')}, name:${q($('#uN').value||'Full Name')}, isAdmin:${ad}, ${$('#uR').value==='2'?'remarksManage:true, ':''}hide:[${hide.map(q).join(',')}]},`};
   $('#umB').querySelectorAll('.uform input,.uform select').forEach(x=>{x.oninput=line;x.onchange=line});line();
   $('#uCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#uC').textContent);$('#uCopy').textContent='Copied ✓'}catch(_){const r=document.createRange();r.selectNodeContents($('#uC'));getSelection().removeAllRanges();getSelection().addRange(r);$('#uCopy').textContent='Press Ctrl+C'}setTimeout(()=>$('#uCopy').textContent='Copy line',2000)};
 }
@@ -1051,9 +1060,9 @@ $('#actBtn').onclick=async()=>{
   if(error){$('#amB').innerHTML='<div class="empty">Could not load the log: '+esc(error.message)+'</div>';return}
   AM.rows=data||[];drawAct();
 };
-function actRows(){const q=AM.q;return AM.rows.filter(r=>(AM.view==='all'||(AM.view==='login'?/^(login|open)$/.test(r.action):r.action===AM.view))
+function actRows(){const q=AM.q;return AM.rows.filter(r=>(AM.view==='all'||(AM.view==='login'?/^(login|open)$/.test(r.action):AM.view==='remark'?/^remark/.test(r.action):r.action===AM.view))
   &&(!q||(r.email+' '+r.user_name+' '+JSON.stringify(r.detail||{})).toUpperCase().includes(q)))}
-const actWhat=r=>{const d=r.detail||{};return r.action==='download'?`${esc(d.file||'')} · ${fmt(d.rows||0)} rows`:r.action==='upload'?`${esc(d.file||'')} · ${fmt(d.rows||0)} rows · ${d.mb||'?'} MB`:r.action==='open'?'opened the dashboard (already signed in)':r.action==='login'?'signed in':r.action==='logout'?'signed out':r.action==='remark'?`lane remark · ${esc(d.lane||'')}${d.date?' · '+esc(d.date):''}`:r.action==='remark-delete'?`deleted a lane remark · ${esc(d.lane||'')}`:''};
+const actWhat=r=>{const d=r.detail||{};return r.action==='download'?`${esc(d.file||'')} · ${fmt(d.rows||0)} rows`:r.action==='upload'?`${esc(d.file||'')} · ${fmt(d.rows||0)} rows · ${d.mb||'?'} MB`:r.action==='open'?'opened the dashboard (already signed in)':r.action==='login'?'signed in':r.action==='logout'?'signed out':r.action==='remark'?`lane remark · ${esc(d.lane||'')}${d.date?' · '+esc(d.date):''}`:r.action==='remark-delete'?`deleted a lane remark · ${esc(d.lane||'')}`:r.action==='remark-edit'?`edited a lane remark · ${esc(d.lane||'')}`:''};
 const actTime=t=>new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function drawAct(){
   const R=actRows(),per=new Map();
@@ -1095,14 +1104,15 @@ function laneSelects(t,el){
    Deletes write a tombstone to the remark's journal file. Remarks are keyed by the lane name (origin → destination),
    so they survive each new daily upload. Uploads only ever delete their own u…/ folders, never remarks/.
    ======================================================================= */
-let REMARKS={},RM_GONE=new Set(),RM_LANE=null;
+let REMARKS={},RM_GONE=new Set(),RM_LANE=null,RM_EDIT=null;
 const RM_SNAP='remarks/lane_remarks.json',RM_DIR='remarks/lane',RM_LS='b2b-lane-remarks';
 const RM_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const rmToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const rmFmtDate=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(m[3]+' '+RM_MON[+m[2]-1]+" '"+m[1].slice(-2)):String(s||'')};
-/* who may add: anyone signed in, unless 'remarks' is in their hide list. Who may delete: the author or an admin */
+/* who may add: anyone signed in, unless 'remarks' is in their hide list.
+   Who may edit or delete: admins and accounts flagged remarksManage:true in AUTH_USERS (e.g. Rahul Gautam) */
 const canRemark=()=>!!(USER&&SHARE_ON&&can('remarks'));
-const rmCanManage=r=>!!(USER&&r&&(IS_ADMIN||r.by===USER.email));
+const rmCanManage=r=>!!(USER&&r&&RM_MANAGE);
 const rmSort=list=>(list||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.at||'').localeCompare(String(a.at||'')));
 const rmList=lane=>REMARKS[lane]||[];
 const rmLatest=lane=>{const l=rmList(lane);return l.length?rmSort(l)[0]:null};
@@ -1157,13 +1167,16 @@ async function rmOpen(lane){
   try{await rmFetch()}catch(_){}
   if(RM_LANE===lane){$('#rmStatus').textContent='';rmRenderList()}
 }
-function rmClose(){$('#rmModal').classList.remove('on');RM_LANE=null;rmRedraw()}
+function rmClose(){$('#rmModal').classList.remove('on');RM_LANE=null;RM_EDIT=null;rmRedraw()}
 function rmRenderList(){
   const list=rmSort(rmList(RM_LANE));
-  $('#rmList').innerHTML=list.map(r=>`<div class="rm-item"><div class="rm-item-head"><span class="rm-item-date">${rmFmtDate(r.date)}</span><span class="rm-item-by">${esc(r.byName||r.by||'—')}</span>${rmCanManage(r)?`<button class="rm-del" data-id="${esc(r.id)}" title="Delete this remark">✕</button>`:''}</div><div class="rm-item-text">${esc(r.text)}</div></div>`).join('')
+  $('#rmList').innerHTML=list.map(r=>`<div class="rm-item"><div class="rm-item-head"><span class="rm-item-date">${rmFmtDate(r.date)}</span><span class="rm-item-by">${esc(r.byName||r.by||'—')}</span>${rmCanManage(r)?`<button class="rm-ed" data-id="${esc(r.id)}" title="Edit this remark">✎ Edit</button><button class="rm-del" data-id="${esc(r.id)}" title="Delete this remark">✕</button>`:''}</div>${RM_EDIT===r.id?`<div class="rm-edit"><input type="date" class="rm-ed-date" value="${esc(r.date||'')}"><textarea class="rm-ed-text" rows="3">${esc(r.text)}</textarea><div class="rm-ed-btns"><button class="btn rm-ed-cancel">Cancel</button><button class="rm-ed-save" data-id="${esc(r.id)}">Save</button></div></div>`:`<div class="rm-item-text">${esc(r.text)}</div>${r.editedAt?`<div class="rm-edited">edited by ${esc(r.editedBy||'')} · ${esc(actTime(r.editedAt))}</div>`:''}`}</div>`).join('')
     ||'<div class="rm-empty">No remarks on this lane yet.</div>';
   $('#rmCount').textContent=list.length?list.length+' remark'+(list.length>1?'s':''):'';
   $('#rmList').querySelectorAll('.rm-del').forEach(b=>b.onclick=()=>rmDelete(b.dataset.id));
+  $('#rmList').querySelectorAll('.rm-ed').forEach(b=>b.onclick=()=>{RM_EDIT=b.dataset.id;rmRenderList();const x=$('#rmList .rm-ed-text');if(x)x.focus()});
+  $('#rmList').querySelectorAll('.rm-ed-cancel').forEach(b=>b.onclick=()=>{RM_EDIT=null;rmRenderList()});
+  $('#rmList').querySelectorAll('.rm-ed-save').forEach(b=>b.onclick=()=>rmEditSave(b.dataset.id));
 }
 async function rmAdd(){
   if(!canRemark()||!RM_LANE)return;
@@ -1181,6 +1194,22 @@ async function rmAdd(){
     rmRenderList();logAct('remark',{lane,date});
   }catch(e){$('#rmStatus').textContent='Could not save: '+(e.message||e)}
   btn.disabled=false;
+}
+/* edit keeps the original author and recorded time; the change is written to the remark's own journal file */
+async function rmEditSave(id){
+  if(!RM_LANE)return;const lane=RM_LANE;
+  const r0=rmList(lane).find(r=>r.id===id);if(!rmCanManage(r0))return;
+  const date=($('#rmList .rm-ed-date')||{}).value||r0.date,text=(($('#rmList .rm-ed-text')||{}).value||'').trim();
+  if(!text){$('#rmStatus').textContent='A remark cannot be empty. Use ✕ to delete it.';return}
+  $('#rmStatus').textContent='Saving…';
+  try{
+    await rmFetch();
+    const cur=rmList(lane).find(r=>r.id===id)||r0;
+    const rec={...cur,lane,date,text,editedBy:USER_NAME||USER.email,editedAt:new Date().toISOString()};
+    await rmPut(RM_DIR+'/'+id+'.json',rec);
+    REMARKS[lane]=rmList(lane).filter(r=>r.id!==id).concat(rec);
+    await rmSave();RM_EDIT=null;$('#rmStatus').textContent='Saved ✓';rmRenderList();logAct('remark-edit',{lane,date});
+  }catch(e){$('#rmStatus').textContent='Could not save: '+(e.message||e)}
 }
 async function rmDelete(id){
   if(!RM_LANE)return;const lane=RM_LANE;
