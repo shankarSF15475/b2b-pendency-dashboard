@@ -198,6 +198,43 @@ tr.tot td.dn{color:#111827}
 .tagr{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#EDE9FE;color:#5B21B6}
 .tagr.u{background:#E0F2FE;color:#075985}
 .mono{font-family:Consolas,'SF Mono',ui-monospace,monospace;font-size:11px}
+/* lane-wise table: DC filters + remarks */
+.lsel{height:27px;border:1px solid var(--line);border-radius:8px;padding:0 6px;font-size:11.5px;background:#fff;color:var(--ink);max-width:170px}
+.lsel.act{border-color:#A78BFA;background:var(--accs);color:#5B21B6;font-weight:700}
+#t2 .srch{width:230px}
+th.rm-col{text-align:left}
+td.rmc{cursor:pointer;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+td.rmc:hover{background:#EDE9FE !important}
+td.rmc .rm-add{color:#9CA3AF;font-weight:700;font-size:11px}
+td.rmc:hover .rm-add{color:#6D28D9}
+.rm-badge{display:inline-block;min-width:18px;padding:1px 7px;border-radius:999px;background:#7C3AED;color:#fff;font-size:10.5px;font-weight:800;margin-right:6px;text-align:center}
+.rm-date{font-size:11px;color:var(--mut);font-weight:700;margin-right:6px}
+.rm-snip{font-size:11px;color:#374151;font-weight:500}
+.rm-card{width:min(580px,96vw);max-height:86vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden}
+.rm-head{display:flex;align-items:flex-start;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.rm-head h3{margin:0;font-size:15px}
+.rm-head .sub{display:block;font-size:11px;color:var(--mut);margin-top:3px}
+#rmCount{font-size:11px;font-weight:700;color:var(--mut);align-self:center;margin-left:auto;white-space:nowrap}
+.rm-form{display:grid;grid-template-columns:150px 1fr auto;gap:8px;padding:12px 18px;border-bottom:1px solid var(--line);background:#FBFBFE;align-items:start}
+.rm-form input,.rm-form textarea{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;font-family:inherit;color:var(--ink);background:#fff;width:100%}
+.rm-form textarea{resize:vertical;min-height:38px}
+.rm-form input:focus,.rm-form textarea:focus{outline:2px solid #C4B5FD;border-color:#8B5CF6}
+#rmAddBtn{border:0;border-radius:8px;background:linear-gradient(135deg,#6366F1,#8B5CF6);color:#fff;font-weight:800;font-size:12.5px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+#rmAddBtn:disabled{opacity:.5;cursor:default}
+.rm-note{padding:10px 18px;font-size:12px;color:#92400E;background:#FFFBEB;border-bottom:1px solid var(--line)}
+.rm-list{overflow:auto;padding:10px 18px;flex:1;min-height:80px}
+.rm-item{border-left:3px solid #7C3AED;background:#F8F9FC;border-radius:0 9px 9px 0;padding:8px 12px;margin-bottom:8px}
+.rm-item-head{display:flex;align-items:center;gap:9px;margin-bottom:3px}
+.rm-item-date{font-size:11.5px;font-weight:800;color:#6D28D9}
+.rm-item-by{font-size:11px;color:var(--mut)}
+.rm-del{margin-left:auto;border:0;background:transparent;color:#C0C5D6;font-size:12px;cursor:pointer}
+.rm-del:hover{color:#DC2626}
+.rm-item-text{font-size:12.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.rm-empty{padding:20px;text-align:center;color:var(--mut);font-size:12.5px}
+.rm-foot{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid var(--line);background:#FBFBFE}
+#rmStatus{font-size:11.5px;color:var(--mut)}
+.rm-foot .btn{margin-left:auto}
+@media (max-width:640px){.rm-form{grid-template-columns:1fr}#t2 .srch{width:100%}}
 </style>
 </head>
 <body>
@@ -266,7 +303,7 @@ tr.tot td.dn{color:#111827}
 </div></div>
 <div class="mback" id="am"><div class="modal">
   <div class="mh"><h3>Activity log · logins and downloads</h3>
-    <div class="seg" id="amV"><button data-v="all" class="on">All</button><button data-v="login">Logins</button><button data-v="download">Downloads</button><button data-v="upload">Uploads</button></div>
+    <div class="seg" id="amV"><button data-v="all" class="on">All</button><button data-v="login">Logins</button><button data-v="download">Downloads</button><button data-v="upload">Uploads</button><button data-v="remark">Remarks</button></div>
     <input class="srch" id="amQ" placeholder="search user / file…">
     <button class="btn" id="amCsv">⬇ CSV</button><button class="btn" id="amX">✕ Close</button></div>
   <div class="mb" id="amB"></div>
@@ -276,6 +313,22 @@ tr.tot td.dn{color:#111827}
     <input class="srch" id="umQ" placeholder="search name / email…">
     <button class="btn" id="umCsv">⬇ CSV</button><button class="btn" id="umX">✕ Close</button></div>
   <div class="mb" id="umB" style="overflow:auto"></div>
+</div></div>
+<!-- lane remarks: follow-up trail for one lane, opened from the Remarks column of table 2 -->
+<div class="mback" id="rmModal"><div class="rm-card">
+  <div class="rm-head">
+    <div><h3 id="rmLane">—</h3><span class="sub">Lane remarks · newest first · shared with everyone who signs in</span></div>
+    <span id="rmCount"></span>
+    <button class="btn" id="rmX">✕ Close</button>
+  </div>
+  <div class="rm-form" id="rmForm">
+    <input type="date" id="rmDate" title="Date this remark relates to">
+    <textarea id="rmText" rows="2" placeholder="What was done, what is pending, who is following up…"></textarea>
+    <button id="rmAddBtn">Add remark</button>
+  </div>
+  <div class="rm-note" id="rmReadonly" style="display:none">View only — your account can read lane remarks but not add them.</div>
+  <div class="rm-list" id="rmList"></div>
+  <div class="rm-foot"><span id="rmStatus"></span><button class="btn csv" id="rmCsv" title="Download every remark across all lanes">⬇ CSV · all lanes</button></div>
 </div></div>
 <div id="tip"></div>
 
@@ -443,7 +496,7 @@ function startDash(){
   DIC=D.dic;AGE=DIC.age;
   AGE_T=AGE.map((_,i)=>{const t=AGE.length>1?i/(AGE.length-1):1;const j=Math.round(1+t*(REDS.length-2));return {b:REDS[j],f:j>=6?'#fff':'#7F1D1D'}});
   resetF();
-  TB.forEach(t=>{t.view='matrix';t.q='';t.open=new Set();t.sort=null;t.top=t.top0});
+  TB.forEach(t=>{t.view='matrix';t.q='';t.org='';t.dst='';t.rmf='';t.open=new Set();t.sort=null;t.top=t.top0});
   const ref=D.shared?new Date(D.shared.at):new Date();
   $('#pRef').textContent='🔄 Refreshed '+ref.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   $('#ageCard').style.display=can('ageing')?'':'none';$('#stageCard').style.display=can('stage')?'':'none';
@@ -452,6 +505,7 @@ function startDash(){
   document.body.classList.toggle('nodrill',!can('drill'));document.body.classList.toggle('nodl',!can('download'));
   buildFilters();shell();render();
   $('#up').style.display='none';$('#dash').style.display='block';scrollTo(0,0);
+  remarksInit();
 }
 const ageTag=i=>`<span class="age" style="--ab:${AGE_T[i].b};--af:${AGE_T[i].f}">${esc(AGE[i])}</span>`;
 
@@ -573,7 +627,8 @@ function shell(){
     const tops=t.tops||(t.kind==='mx'?[]:[10,20,50,'All']);
     return `<div class="row"><div class="card" id="${t.id}"><div class="head"><div><h3>${t.n}. ${t.title}</h3><span class="sub">${t.sub}</span></div>
      <div class="tools">
-      ${t.kind!=='mx'?`<input class="srch" placeholder="search ${t.kind==='lr'?'LR':'lane or LR'}…">`:''}
+      ${t.kind==='lane'?`<select class="lsel org" title="Origin DC"></select><select class="lsel dst" title="Destination DC"></select><select class="lsel rmf" title="Lanes with or without a remark"><option value="">Remarks: all</option><option value="has">Has a remark</option><option value="none">No remark yet</option></select>`:''}
+      ${t.kind!=='mx'?`<input class="srch" placeholder="${t.kind==='lr'?'search LR…':'search anything · DC, LR, client, remark…'}">`:''}
       ${tops.length?`<div class="seg sz">${tops.map(n=>`<button data-n="${n}" class="${n==t.top0?'on':''}">${n==='All'?'All':'Top '+n}</button>`).join('')}</div>`:''}
       ${t.kind!=='lane'?`<div class="seg vw"><button data-v="matrix" class="on">${t.kind==='lr'?'List':'Ageing matrix'}</button><button data-v="list">${t.kind==='lr'?'With ageing columns':'Pivot list'}</button></div>`:''}
       <button class="btn csv">⬇ CSV</button></div></div>
@@ -582,6 +637,7 @@ function shell(){
     el.querySelectorAll('.sz button').forEach(b=>b.onclick=()=>{t.top=b.dataset.n==='All'?'All':+b.dataset.n;el.querySelectorAll('.sz button').forEach(x=>x.classList.toggle('on',x===b));renderTable(t)});
     el.querySelectorAll('.vw button').forEach(b=>b.onclick=()=>{t.view=b.dataset.v;el.querySelectorAll('.vw button').forEach(x=>x.classList.toggle('on',x===b));renderTable(t)});
     const s=el.querySelector('.srch');if(s)s.oninput=()=>{t.q=s.value.trim().toUpperCase();renderTable(t)};
+    [['org','org'],['dst','dst'],['rmf','rmf']].forEach(([c,k])=>{const x=el.querySelector('.lsel.'+c);if(x)x.onchange=()=>{t[k]=x.value;renderTable(t)}});
     el.querySelector('.csv').onclick=()=>csvTable(t);
   });
 }
@@ -607,18 +663,30 @@ function tableData(t){
     arr.sort((a,b)=>b.t-a.t||a.name.localeCompare(b.name));
     return applySort(t,arr,(o,k)=>k==='name'?o.name:k==='t'?o.t:k==='age'?o.age:k==='val'?o.val:o.a[+k]);
   }
-  const m=new Map();ROWS.forEach(r=>{let o=m.get(r[C.lane]);if(!o){o={k:r[C.lane],name:DIC.lane[r[C.lane]],t:0,lrs:new Map()};m.set(r[C.lane],o)}
-    o.t+=r[C.n];o.lrs.set(r[C.lr],(o.lrs.get(r[C.lr])||0)+r[C.n])});
+  /* lane-wise: origin DC / destination DC / remarks filters, then the free search.
+     The free search matches anywhere: origin or destination DC (so "Bangalore" finds
+     lanes from AND to Bangalore), LR, client, pipeline stage, mode, LR status or the lane's remarks.
+     A lane-level hit (DC name or remark) keeps the whole lane; any other hit keeps only the matching packets. */
+  const okC=new Map();
+  const laneOk=c=>{let v=okC.get(c);if(v===undefined){const nm=DIC.lane[c],[o,d]=laneParts(nm),n=rmList(nm).length;
+    v=(!t.org||o===t.org)&&(!t.dst||d===t.dst)&&(!t.rmf||(t.rmf==='has'?n>0:n===0));okC.set(c,v)}return v};
+  let H=null;
+  if(t.q){const mk=k=>{const z=new Set();DIC[k].forEach((v,i)=>{if(String(v).toUpperCase().includes(t.q))z.add(i)});return z};
+    H={lane:mk('lane'),client:mk('client'),stage:mk('stage'),mode:mk('mode'),status:mk('status'),lr:mk('lr')};
+    DIC.lane.forEach((v,i)=>{if(!H.lane.has(i)&&rmText(v).includes(t.q))H.lane.add(i)})}
+  const m=new Map();ROWS.forEach(r=>{const lc=r[C.lane];if(!laneOk(lc))return;let part=false;
+    if(H&&!H.lane.has(lc)){if(H.lr.has(r[C.lr])||H.client.has(r[C.client])||H.stage.has(r[C.stage])||H.mode.has(r[C.mode])||H.status.has(r[C.status]))part=true;else return}
+    let o=m.get(lc);if(!o){o={k:lc,name:DIC.lane[lc],t:0,lrs:new Map(),hit:false};m.set(lc,o)}
+    if(part)o.hit=true;o.t+=r[C.n];o.lrs.set(r[C.lr],(o.lrs.get(r[C.lr])||0)+r[C.n])});
   let arr=[...m.values()];
-  if(t.q)arr=arr.map(o=>{if(o.name.toUpperCase().includes(t.q))return o;const l=new Map([...o.lrs].filter(([k])=>DIC.lr[k].toUpperCase().includes(t.q)));
-    return l.size?{...o,lrs:l,t:[...l.values()].reduce((a,b)=>a+b,0),hit:true}:null}).filter(Boolean);
   arr.sort((a,b)=>b.t-a.t);
-  return applySort(t,arr,(o,k)=>k==='name'?o.name:k==='nl'?o.lrs.size:o.t);
+  return applySort(t,arr,(o,k)=>k==='name'?o.name:k==='nl'?o.lrs.size:k==='rm'?((rmLatest(o.name)||{}).date||''):o.t);
 }
 function renderTable(t){
   const el=$('#'+t.id),tw=el.querySelector('.tw'),ft=el.querySelector('.foot');
+  if(t.kind==='lane')laneSelects(t,el);
   const all=tableData(t);const rows=cut(t,all);const part=!(t.top==='All'||all.length<=t.top);
-  if(!rows.length){tw.innerHTML='<div class="empty">No packets for these filters</div>';ft.innerHTML='';return}
+  if(!rows.length){tw.innerHTML='<div class="empty">No packets for these filters'+(t.kind==='lane'&&(t.q||t.org||t.dst||t.rmf)?' · clear the origin / destination / remarks filters or the search on this table':'')+'</div>';ft.innerHTML='';return}
   let h='';
   const totLbl=part?'Top '+t.top+' total':'Grand total';
   if(t.kind==='mx'&&t.view==='matrix'){
@@ -649,16 +717,17 @@ function renderTable(t){
     }
   }else{
     let st=0;rows.forEach(o=>st+=o.t);const tspec=part?{lane:rows.map(o=>o.k)}:{};
-    h=`<table><thead><tr><th>#</th><th data-s="name">Lane${sortArrow(t,'name')}</th><th>lor_number</th><th class="num" data-s="nl">LRs${sortArrow(t,'nl')}</th><th class="num" data-s="t">Count of packet_id${sortArrow(t,'t')}</th><th class="num" data-s="t">% share${sortArrow(t,'t')}</th></tr></thead><tbody>
+    h=`<table><thead><tr><th>#</th><th data-s="name">Lane${sortArrow(t,'name')}</th><th>lor_number</th><th class="num" data-s="nl">LRs${sortArrow(t,'nl')}</th><th class="num" data-s="t">Count of packet_id${sortArrow(t,'t')}</th><th class="num" data-s="t">% share${sortArrow(t,'t')}</th><th class="rm-col" data-s="rm" title="Click a cell to add or read remarks for that lane">Remarks${sortArrow(t,'rm')}</th></tr></thead><tbody>
       ${rows.map((o,r)=>{const op=t.open.has(o.k)||(t.q&&o.hit);const lrk=[...o.lrs.keys()];
-        let s=`<tr class="grp"><td>${r+1}</td><td class="k" data-o="${o.k}" style="cursor:pointer"><span class="tg">${op?'▾':'▸'}</span>${esc(o.name)}</td><td></td>${dnum(o.lrs.size,'Lane '+o.name+' · LRs',{lane:o.k,lr:lrk},'','lr')}${dnum(o.t,'Lane '+o.name,{lane:o.k,lr:lrk})}<td class="num">${pct(o.t,TOT)}</td></tr>`;
-        if(op)s+=[...o.lrs].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr class="subr"><td></td><td></td><td class="mono">${esc(DIC.lr[k])}</td><td></td>${dnum(v,`Lane ${o.name} · LR ${DIC.lr[k]}`,{lane:o.k,lr:k})}<td class="num">${pct(v,TOT)}</td></tr>`).join('');
+        let s=`<tr class="grp"><td>${r+1}</td><td class="k" data-o="${o.k}" style="cursor:pointer"><span class="tg">${op?'▾':'▸'}</span>${esc(o.name)}</td><td></td>${dnum(o.lrs.size,'Lane '+o.name+' · LRs',{lane:o.k,lr:lrk},'','lr')}${dnum(o.t,'Lane '+o.name,{lane:o.k,lr:lrk})}<td class="num">${pct(o.t,TOT)}</td>${rmCellHTML(o.name)}</tr>`;
+        if(op)s+=[...o.lrs].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr class="subr"><td></td><td></td><td class="mono">${esc(DIC.lr[k])}</td><td></td>${dnum(v,`Lane ${o.name} · LR ${DIC.lr[k]}`,{lane:o.k,lr:k})}<td class="num">${pct(v,TOT)}</td><td></td></tr>`).join('');
         return s}).join('')}
-      <tr class="tot"><td></td><td>${totLbl}</td><td></td><td class="num">${fmt(rows.reduce((s,o)=>s+o.lrs.size,0))}</td>${dnum(st,totLbl+' (lanes)',tspec)}<td class="num">${pct(st,TOT)}</td></tr></tbody></table>`;
+      <tr class="tot"><td></td><td>${totLbl}</td><td></td><td class="num">${fmt(rows.reduce((s,o)=>s+o.lrs.size,0))}</td>${dnum(st,totLbl+' (lanes)',tspec)}<td class="num">${pct(st,TOT)}</td><td></td></tr></tbody></table>`;
   }
   tw.innerHTML=h;
   tw.querySelectorAll('td[data-f]').forEach(td=>td.onclick=()=>setF(t.k,+td.dataset.f));
   tw.querySelectorAll('td[data-o]').forEach(td=>td.onclick=()=>{const k=+td.dataset.o;t.open.has(k)?t.open.delete(k):t.open.add(k);renderTable(t)});
+  tw.querySelectorAll('td[data-rl]').forEach(td=>td.onclick=()=>rmOpen(td.dataset.rl));
   sortable(t,tw);
   const what=t.kind==='lr'?'LRs':t.kind==='lane'?'lanes':(t.k==='client'?'clients':'rows');
   ft.innerHTML=`<span>Showing ${fmt(rows.length)} of ${fmt(all.length)} ${what} · click any number to see its packets · click a column heading to sort</span>${t.kind==='mx'&&t.view==='matrix'||t.kind==='lr'&&t.view==='list'?'<span class="legend">fewer <i></i> more packets</span>':''}`;
@@ -675,7 +744,9 @@ function csvTable(t){
   const rows=cut(t,tableData(t));const L=[];
   if(t.kind==='mx'){L.push([t.label,'Ageing','Count of packet_id']);rows.forEach(o=>o.a.forEach((v,i)=>{if(v)L.push([o.name,AGE[i],v])}))}
   else if(t.kind==='lr'){const SV=!!D.lrVal&&can('value');L.push(['lor_number','Ageing','Count of packet_id',...(SV?['Value (LR)']:[])]);rows.forEach(o=>o.a.forEach((v,i)=>{if(v)L.push([o.name,AGE[i],v,...(SV?[o.val]:[])])}))}
-  else{L.push(['Lane','lor_number','Count of packet_id']);rows.forEach(o=>[...o.lrs].sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>L.push([o.name,DIC.lr[k],v])))}
+  else{L.push(['Lane','Origin DC','Destination DC','lor_number','Count of packet_id','Lane remarks','Latest remark date','Latest remark','Latest remark by']);
+    rows.forEach(o=>{const [og,ds]=laneParts(o.name),l=rmLatest(o.name),n=rmList(o.name).length,rm=[n||'',l?l.date||'':'',l?String(l.text||'').replace(/\r?\n/g,' '):'',l?l.byName||l.by||'':''];
+      [...o.lrs].sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>L.push([o.name,og,ds,DIC.lr[k],v,...rm]))})}
   download(`b2b_pendency_${t.n}_${slug(t.title)}.csv`,L);
 }
 
@@ -756,6 +827,7 @@ const SHARE_ON=!!(SUPA_URL&&SUPA_KEY);
      't1' LR-wise table   't2' Lane-wise table   't3' Top clients table
      't4' Pipeline stage table   't5' Mode table   't6' LR status table
      'drill'    clicking numbers to see the packets    'download'  CSV downloads
+     'remarks'  adding lane remarks in table 2 (they can still read them)
    Example: hide:['value','download']  → sees everything except the value KPI and the CSV buttons.
    Keep the quotes, colons and commas exactly as below. Login emails are not case-sensitive. */
 const AUTH_USERS={
@@ -770,7 +842,7 @@ const AUTH_USERS={
 };
 const AREAS=[{k:'value',l:'Total value KPI'},{k:'ageing',l:'Ageing chart'},{k:'stage',l:'Pipeline stage chart'},
   {k:'t1',l:'1. LR-wise table'},{k:'t2',l:'2. Lane-wise table'},{k:'t3',l:'3. Top clients table'},{k:'t4',l:'4. Pipeline stage table'},{k:'t5',l:'5. Mode table'},{k:'t6',l:'6. LR status table'},
-  {k:'drill',l:'Click numbers to see packets'},{k:'download',l:'CSV downloads'}];
+  {k:'drill',l:'Click numbers to see packets'},{k:'download',l:'CSV downloads'},{k:'remarks',l:'Add lane remarks (table 2)'}];
 const AUTH=Object.fromEntries(Object.entries(AUTH_USERS).map(([k,v])=>[k.trim().toLowerCase(),v]));
 const SESSION_KEY='b2b-pendency-user';
 let HIDE=new Set();
@@ -981,7 +1053,7 @@ $('#actBtn').onclick=async()=>{
 };
 function actRows(){const q=AM.q;return AM.rows.filter(r=>(AM.view==='all'||(AM.view==='login'?/^(login|open)$/.test(r.action):r.action===AM.view))
   &&(!q||(r.email+' '+r.user_name+' '+JSON.stringify(r.detail||{})).toUpperCase().includes(q)))}
-const actWhat=r=>{const d=r.detail||{};return r.action==='download'?`${esc(d.file||'')} · ${fmt(d.rows||0)} rows`:r.action==='upload'?`${esc(d.file||'')} · ${fmt(d.rows||0)} rows · ${d.mb||'?'} MB`:r.action==='open'?'opened the dashboard (already signed in)':r.action==='login'?'signed in':r.action==='logout'?'signed out':''};
+const actWhat=r=>{const d=r.detail||{};return r.action==='download'?`${esc(d.file||'')} · ${fmt(d.rows||0)} rows`:r.action==='upload'?`${esc(d.file||'')} · ${fmt(d.rows||0)} rows · ${d.mb||'?'} MB`:r.action==='open'?'opened the dashboard (already signed in)':r.action==='login'?'signed in':r.action==='logout'?'signed out':r.action==='remark'?`lane remark · ${esc(d.lane||'')}${d.date?' · '+esc(d.date):''}`:r.action==='remark-delete'?`deleted a lane remark · ${esc(d.lane||'')}`:''};
 const actTime=t=>new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function drawAct(){
   const R=actRows(),per=new Map();
@@ -998,6 +1070,139 @@ $('#amQ').oninput=e=>{AM.q=e.target.value.trim().toUpperCase();drawAct()};
 $('#amX').onclick=()=>$('#am').classList.remove('on');
 $('#am').onclick=e=>{if(e.target.id==='am')$('#am').classList.remove('on')};
 $('#amCsv').onclick=()=>download('b2b_pendency_activity_log.csv',[['time','user','email','action','details'],...actRows().map(r=>[new Date(r.created_at).toISOString(),r.user_name||'',r.email,r.action,JSON.stringify(r.detail||{})])]);
+
+/* ======================= lane-wise table: DC filters ======================= */
+const laneParts=nm=>{const i=String(nm).indexOf(' → ');return i<0?[String(nm),'']:[nm.slice(0,i),nm.slice(i+3)]};
+/* origin / destination dropdowns: DCs on the lanes left after the top filters; each list narrows to the other's choice */
+function laneSelects(t,el){
+  const O=new Set(),Dd=new Set(),seen=new Set();
+  ROWS.forEach(r=>{const c=r[C.lane];if(seen.has(c))return;seen.add(c);const [o,d]=laneParts(DIC.lane[c]);
+    if(!t.dst||d===t.dst)O.add(o);if(!t.org||o===t.org)Dd.add(d)});
+  const fill=(sel,set,cur,lbl)=>{if(!sel)return;if(cur)set.add(cur);
+    sel.innerHTML=`<option value="">${lbl}: all</option>`+[...set].sort((a,b)=>a.localeCompare(b)).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    sel.value=cur||'';sel.classList.toggle('act',!!cur)};
+  fill(el.querySelector('.lsel.org'),O,t.org,'Origin DC');fill(el.querySelector('.lsel.dst'),Dd,t.dst,'Destination DC');
+  const rf=el.querySelector('.lsel.rmf');if(rf){rf.value=t.rmf||'';rf.classList.toggle('act',!!t.rmf)}
+}
+
+/* =======================================================================
+   LANE REMARKS — follow-up trail on each lane of table 2 (same pattern as the LH dashboard's Bag wise View)
+   Stored in the same Supabase Storage bucket as the data uploads, so every user sees the same trail:
+     remarks/lane_remarks.json      snapshot  { "Noida DC → Bangalore DC": [ {id,lane,date,text,by,byName,at}, … ], … }
+     remarks/lane/<id>.json         one file per remark (append-only journal)
+   Each save writes the remark's own journal file first (no other writer touches it), then refreshes the snapshot.
+   On load the journal is merged over the snapshot, so two people saving at the same moment never wipe each other's remark.
+   Deletes write a tombstone to the remark's journal file. Remarks are keyed by the lane name (origin → destination),
+   so they survive each new daily upload. Uploads only ever delete their own u…/ folders, never remarks/.
+   ======================================================================= */
+let REMARKS={},RM_GONE=new Set(),RM_LANE=null;
+const RM_SNAP='remarks/lane_remarks.json',RM_DIR='remarks/lane',RM_LS='b2b-lane-remarks';
+const RM_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const rmToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const rmFmtDate=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(m[3]+' '+RM_MON[+m[2]-1]+" '"+m[1].slice(-2)):String(s||'')};
+/* who may add: anyone signed in, unless 'remarks' is in their hide list. Who may delete: the author or an admin */
+const canRemark=()=>!!(USER&&SHARE_ON&&can('remarks'));
+const rmCanManage=r=>!!(USER&&r&&(IS_ADMIN||r.by===USER.email));
+const rmSort=list=>(list||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.at||'').localeCompare(String(a.at||'')));
+const rmList=lane=>REMARKS[lane]||[];
+const rmLatest=lane=>{const l=rmList(lane);return l.length?rmSort(l)[0]:null};
+const rmText=lane=>rmList(lane).map(r=>(r.text||'')+' '+(r.byName||'')).join(' ').toUpperCase();
+function rmCellHTML(lane){
+  const L=esc(lane),list=rmList(lane);
+  if(!list.length)return `<td class="rmc" data-rl="${L}" title="Add a remark for this lane"><span class="rm-add">+ Remark</span></td>`;
+  const l=rmSort(list)[0],txt=String(l.text||'').replace(/\s+/g,' ');
+  return `<td class="rmc" data-rl="${L}" title="${esc(rmFmtDate(l.date)+' · '+(l.byName||'')+': '+txt.slice(0,300))}"><span class="rm-badge">${list.length}</span><span class="rm-date">${rmFmtDate(l.date)}</span><span class="rm-snip">${esc(txt.length>40?txt.slice(0,40)+'…':txt)}</span></td>`;
+}
+async function rmGet(path){const c=await supa();const {data,error}=await c.storage.from(BUCKET).download(path);if(error)throw error;return JSON.parse(await data.text())}
+async function rmPut(path,obj){const c=await supa();
+  const {error}=await c.storage.from(BUCKET).upload(path,new Blob([JSON.stringify(obj)],{type:'application/json'}),{contentType:'application/json',upsert:true,cacheControl:'0'});
+  if(error)throw error}
+async function rmFetch(){
+  let snap={},gone=new Set(),savedAt=0;
+  try{const j=await rmGet(RM_SNAP);if(j&&typeof j==='object'&&!Array.isArray(j))snap=j}catch(_){/* no remarks saved yet */}
+  savedAt=Date.parse(snap.__savedAt||'')||0;gone=new Set(Array.isArray(snap.__gone)?snap.__gone:[]);delete snap.__savedAt;delete snap.__gone;
+  try{
+    const c=await supa();
+    const {data,error}=await c.storage.from(BUCKET).list(RM_DIR,{limit:1000,offset:0,sortBy:{column:'updated_at',order:'desc'}});
+    if(error)throw error;
+    const have=new Set(gone);Object.values(snap).forEach(l=>(l||[]).forEach(r=>have.add(r.id)));
+    const want=(data||[]).filter(it=>{const id=String(it.name||'').replace(/\.json$/,'');if(!id||id.startsWith('.'))return false;
+      if(!have.has(id))return true;const tm=Date.parse(it.updated_at||'');return isFinite(tm)&&tm>savedAt}).slice(0,300);
+    await pool(4,want,async it=>{try{const r=await rmGet(RM_DIR+'/'+it.name);if(!r||!r.id||!r.lane)return;
+      const L=(snap[r.lane]||[]).filter(x=>x.id!==r.id);if(r.deleted)gone.add(r.id);else L.push(r);
+      if(L.length)snap[r.lane]=L;else delete snap[r.lane]}catch(_){}});
+  }catch(e){console.warn('[remarks] journal unavailable:',e.message||e)}
+  REMARKS=snap;RM_GONE=gone;
+  try{localStorage.setItem(RM_LS,JSON.stringify(REMARKS))}catch(_){}
+}
+async function rmSave(){
+  try{await rmPut(RM_SNAP,{...REMARKS,__savedAt:new Date().toISOString(),__gone:[...RM_GONE]})}
+  catch(e){console.warn('[remarks] snapshot write failed, the journal still holds it:',e.message||e)}
+  try{localStorage.setItem(RM_LS,JSON.stringify(REMARKS))}catch(_){}
+}
+const rmRedraw=()=>{const t=TB.find(x=>x.kind==='lane');if(t&&can(t.id)&&$('#'+t.id)&&ROWS.length)renderTable(t)};
+/* called from startDash(): show the last known remarks at once, then refresh from Supabase */
+async function remarksInit(){
+  if(!SHARE_ON)return;
+  try{const c=JSON.parse(localStorage.getItem(RM_LS)||'null');if(c&&!Object.keys(REMARKS).length){REMARKS=c;rmRedraw()}}catch(_){}
+  try{await rmFetch();rmRedraw()}catch(e){console.warn('[remarks]',e)}
+}
+async function rmOpen(lane){
+  if(!lane)return;RM_LANE=lane;const ok=canRemark();
+  $('#rmLane').textContent=lane;$('#rmDate').value=rmToday();$('#rmText').value='';
+  $('#rmForm').style.display=ok?'':'none';$('#rmReadonly').style.display=ok?'none':'';
+  $('#rmStatus').textContent=SHARE_ON?'Syncing…':'Remarks need team sharing (Supabase) to be switched on.';
+  $('#rmModal').classList.add('on');rmRenderList();if(ok)setTimeout(()=>$('#rmText').focus(),50);
+  if(!SHARE_ON)return;
+  try{await rmFetch()}catch(_){}
+  if(RM_LANE===lane){$('#rmStatus').textContent='';rmRenderList()}
+}
+function rmClose(){$('#rmModal').classList.remove('on');RM_LANE=null;rmRedraw()}
+function rmRenderList(){
+  const list=rmSort(rmList(RM_LANE));
+  $('#rmList').innerHTML=list.map(r=>`<div class="rm-item"><div class="rm-item-head"><span class="rm-item-date">${rmFmtDate(r.date)}</span><span class="rm-item-by">${esc(r.byName||r.by||'—')}</span>${rmCanManage(r)?`<button class="rm-del" data-id="${esc(r.id)}" title="Delete this remark">✕</button>`:''}</div><div class="rm-item-text">${esc(r.text)}</div></div>`).join('')
+    ||'<div class="rm-empty">No remarks on this lane yet.</div>';
+  $('#rmCount').textContent=list.length?list.length+' remark'+(list.length>1?'s':''):'';
+  $('#rmList').querySelectorAll('.rm-del').forEach(b=>b.onclick=()=>rmDelete(b.dataset.id));
+}
+async function rmAdd(){
+  if(!canRemark()||!RM_LANE)return;
+  const lane=RM_LANE,date=$('#rmDate').value||rmToday(),text=($('#rmText').value||'').trim();
+  if(!text){$('#rmStatus').textContent='Type a remark before saving.';return}
+  const btn=$('#rmAddBtn');btn.disabled=true;$('#rmStatus').textContent='Saving…';
+  try{
+    await rmFetch();
+    const rec={id:'r'+Date.now()+'-'+Math.random().toString(36).slice(2,7),lane,date,text,by:USER.email,byName:USER_NAME||USER.email,at:new Date().toISOString()};
+    await rmPut(RM_DIR+'/'+rec.id+'.json',rec);   /* the copy no other writer can overwrite */
+    (REMARKS[lane]=REMARKS[lane]||[]).push(rec);
+    await rmSave();
+    $('#rmText').value='';$('#rmStatus').textContent='Saved ✓';
+    setTimeout(()=>{if($('#rmStatus').textContent==='Saved ✓')$('#rmStatus').textContent=''},2500);
+    rmRenderList();logAct('remark',{lane,date});
+  }catch(e){$('#rmStatus').textContent='Could not save: '+(e.message||e)}
+  btn.disabled=false;
+}
+async function rmDelete(id){
+  if(!RM_LANE)return;const lane=RM_LANE;
+  const r0=rmList(lane).find(r=>r.id===id);if(!rmCanManage(r0))return;
+  if(!confirm('Delete this remark? This cannot be undone.'))return;
+  $('#rmStatus').textContent='Deleting…';
+  try{
+    await rmFetch();
+    const gone=rmList(lane).find(r=>r.id===id)||r0;
+    await rmPut(RM_DIR+'/'+id+'.json',{...gone,lane,deleted:true,deletedBy:USER_NAME||USER.email,deletedAt:new Date().toISOString()});
+    REMARKS[lane]=rmList(lane).filter(r=>r.id!==id);if(!REMARKS[lane].length)delete REMARKS[lane];RM_GONE.add(id);
+    await rmSave();$('#rmStatus').textContent='';rmRenderList();logAct('remark-delete',{lane});
+  }catch(e){$('#rmStatus').textContent='Could not delete: '+(e.message||e)}
+}
+function rmExportAll(){
+  const rows=[];Object.keys(REMARKS).sort().forEach(l=>rmSort(REMARKS[l]).forEach(r=>{const [o,d]=laneParts(l);rows.push([l,o,d,r.date||'',String(r.text||'').replace(/\r?\n/g,' '),r.byName||r.by||'',r.at||''])}));
+  if(!rows.length){$('#rmStatus').textContent='No remarks to export yet.';return}
+  download('b2b_lane_remarks.csv',[['Lane','Origin DC','Destination DC','Date','Remark','Added by','Recorded at'],...rows]);
+}
+$('#rmAddBtn').onclick=rmAdd;$('#rmX').onclick=rmClose;$('#rmCsv').onclick=rmExportAll;
+$('#rmModal').onclick=e=>{if(e.target.id==='rmModal')rmClose()};
+$('#rmText').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))rmAdd()};
 
 function render(){
   DR=[];ROWS=filtered();TOT=ROWS.reduce((s,r)=>s+r[C.n],0);
