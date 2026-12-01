@@ -1,0 +1,6 @@
+refresh_b2b.ini
+downloads/
+logs/
+__pycache__/
+*.csv
+*.part
