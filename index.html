@@ -625,7 +625,7 @@ function renderStage(rows,tot){
 /* ---------- tables ---------- */
 const TB=[
  {id:'t1',n:1,title:'LR-wise pendency',sub:'lor_number · ageing · Count of packet_id',kind:'lr',top0:20},
- {id:'t2',n:2,title:'Lane-wise pendency',sub:'Lane (origin DC → destination DC) · lor_number · Count of packet_id · click ▸ to expand a lane',kind:'lane',top0:20},
+ {id:'t2',n:2,title:'Lane-wise pendency',sub:'Lane (origin DC → destination DC) · ageing · Count of packet_id · click ▸ to see a lane by ageing',kind:'lane',top0:20},
  {id:'t3',n:3,title:'Top 10 clients',sub:'client · ageing · Count of packet_id',kind:'mx',k:'client',label:'Client',top0:10,tops:[10,20,'All']},
  {id:'t4',n:4,title:'Pipeline stage (Current_Liablity)',sub:'Current_Liablity · ageing · Count of packet_id',kind:'mx',k:'stage',label:'Current_Liablity',top0:'All'},
  {id:'t5',n:5,title:'Mode',sub:'mode · ageing · Count of packet_id',kind:'mx',k:'mode',label:'Mode',top0:'All'},
@@ -684,11 +684,12 @@ function tableData(t){
     DIC.lane.forEach((v,i)=>{if(!H.lane.has(i)&&rmText(v).includes(t.q))H.lane.add(i)})}
   const m=new Map();ROWS.forEach(r=>{const lc=r[C.lane];if(!laneOk(lc))return;let part=false;
     if(H&&!H.lane.has(lc)){if(H.lr.has(r[C.lr])||H.client.has(r[C.client])||H.stage.has(r[C.stage])||H.mode.has(r[C.mode])||H.status.has(r[C.status]))part=true;else return}
-    let o=m.get(lc);if(!o){o={k:lc,name:DIC.lane[lc],t:0,lrs:new Map(),hit:false};m.set(lc,o)}
-    if(part)o.hit=true;o.t+=r[C.n];o.lrs.set(r[C.lr],(o.lrs.get(r[C.lr])||0)+r[C.n])});
+    let o=m.get(lc);if(!o){o={k:lc,name:DIC.lane[lc],t:0,lrs:new Map(),hit:false,age:r[C.age],a:new Array(AGE.length).fill(0),al:AGE.map(()=>new Set())};m.set(lc,o)}
+    if(part)o.hit=true;o.t+=r[C.n];o.lrs.set(r[C.lr],(o.lrs.get(r[C.lr])||0)+r[C.n]);
+    o.a[r[C.age]]+=r[C.n];o.al[r[C.age]].add(r[C.lr]);if(r[C.age]>o.age)o.age=r[C.age]});
   let arr=[...m.values()];
   arr.sort((a,b)=>b.t-a.t);
-  return applySort(t,arr,(o,k)=>k==='name'?o.name:k==='nl'?o.lrs.size:k==='rm'?((rmLatest(o.name)||{}).date||''):o.t);
+  return applySort(t,arr,(o,k)=>k==='name'?o.name:k==='age'?o.age:k==='nl'?o.lrs.size:k==='rm'?((rmLatest(o.name)||{}).date||''):o.t);
 }
 function renderTable(t){
   const el=$('#'+t.id),tw=el.querySelector('.tw'),ft=el.querySelector('.foot');
@@ -725,10 +726,10 @@ function renderTable(t){
     }
   }else{
     let st=0;rows.forEach(o=>st+=o.t);const tspec=part?{lane:rows.map(o=>o.k)}:{};
-    h=`<table><thead><tr><th>#</th><th data-s="name">Lane${sortArrow(t,'name')}</th><th>lor_number</th><th class="num" data-s="nl">LRs${sortArrow(t,'nl')}</th><th class="num" data-s="t">Count of packet_id${sortArrow(t,'t')}</th><th class="num" data-s="t">% share${sortArrow(t,'t')}</th><th class="rm-col" data-s="rm" title="Click a cell to add or read remarks for that lane">Remarks${sortArrow(t,'rm')}</th></tr></thead><tbody>
+    h=`<table><thead><tr><th>#</th><th data-s="name">Lane${sortArrow(t,'name')}</th><th data-s="age" title="Oldest ageing bucket in the lane · click ▸ on a lane to split it by ageing">Ageing${sortArrow(t,'age')}</th><th class="num" data-s="nl">LRs${sortArrow(t,'nl')}</th><th class="num" data-s="t">Count of packet_id${sortArrow(t,'t')}</th><th class="num" data-s="t">% share${sortArrow(t,'t')}</th><th class="rm-col" data-s="rm" title="Click a cell to add or read remarks for that lane">Remarks${sortArrow(t,'rm')}</th></tr></thead><tbody>
       ${rows.map((o,r)=>{const op=t.open.has(o.k)||(t.q&&o.hit);const lrk=[...o.lrs.keys()];
-        let s=`<tr class="grp"><td>${r+1}</td><td class="k" data-o="${o.k}" style="cursor:pointer"><span class="tg">${op?'▾':'▸'}</span>${esc(o.name)}</td><td></td>${dnum(o.lrs.size,'Lane '+o.name+' · LRs',{lane:o.k,lr:lrk},'','lr')}${dnum(o.t,'Lane '+o.name,{lane:o.k,lr:lrk})}<td class="num">${pct(o.t,TOT)}</td>${rmCellHTML(o.name)}</tr>`;
-        if(op)s+=[...o.lrs].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr class="subr"><td></td><td></td><td class="mono">${esc(DIC.lr[k])}</td><td></td>${dnum(v,`Lane ${o.name} · LR ${DIC.lr[k]}`,{lane:o.k,lr:k})}<td class="num">${pct(v,TOT)}</td><td></td></tr>`).join('');
+        let s=`<tr class="grp"><td>${r+1}</td><td class="k" data-o="${o.k}" style="cursor:pointer"><span class="tg">${op?'▾':'▸'}</span>${esc(o.name)}</td><td title="Oldest ageing in this lane">${ageTag(o.age)}</td>${dnum(o.lrs.size,'Lane '+o.name+' · LRs',{lane:o.k,lr:lrk},'','lr')}${dnum(o.t,'Lane '+o.name,{lane:o.k,lr:lrk})}<td class="num">${pct(o.t,TOT)}</td>${rmCellHTML(o.name)}</tr>`;
+        if(op)s+=o.a.map((v,i)=>[i,v]).filter(x=>x[1]).map(([i,v])=>{const al=[...o.al[i]];return `<tr class="subr"><td></td><td></td><td>${ageTag(i)}</td>${dnum(al.length,`Lane ${o.name} · ${AGE[i]} · LRs`,{lane:o.k,age:i,lr:al},'','lr')}${dnum(v,`Lane ${o.name} · ${AGE[i]}`,{lane:o.k,age:i,lr:al})}<td class="num">${pct(v,TOT)}</td><td></td></tr>`}).join('');
         return s}).join('')}
       <tr class="tot"><td></td><td>${totLbl}</td><td></td><td class="num">${fmt(rows.reduce((s,o)=>s+o.lrs.size,0))}</td>${dnum(st,totLbl+' (lanes)',tspec)}<td class="num">${pct(st,TOT)}</td><td></td></tr></tbody></table>`;
   }
@@ -752,9 +753,9 @@ function csvTable(t){
   const rows=cut(t,tableData(t));const L=[];
   if(t.kind==='mx'){L.push([t.label,'Ageing','Count of packet_id']);rows.forEach(o=>o.a.forEach((v,i)=>{if(v)L.push([o.name,AGE[i],v])}))}
   else if(t.kind==='lr'){const SV=!!D.lrVal&&can('value');L.push(['lor_number','Ageing','Count of packet_id',...(SV?['Value (LR)']:[])]);rows.forEach(o=>o.a.forEach((v,i)=>{if(v)L.push([o.name,AGE[i],v,...(SV?[o.val]:[])])}))}
-  else{L.push(['Lane','Origin DC','Destination DC','lor_number','Count of packet_id','Lane remarks','Latest remark date','Latest remark','Latest remark by']);
+  else{L.push(['Lane','Origin DC','Destination DC','Ageing','LRs','Count of packet_id','Lane remarks','Latest remark date','Latest remark','Latest remark by']);
     rows.forEach(o=>{const [og,ds]=laneParts(o.name),l=rmLatest(o.name),n=rmList(o.name).length,rm=[n||'',l?l.date||'':'',l?String(l.text||'').replace(/\r?\n/g,' '):'',l?l.byName||l.by||'':''];
-      [...o.lrs].sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>L.push([o.name,og,ds,DIC.lr[k],v,...rm]))})}
+      o.a.forEach((v,i)=>{if(v)L.push([o.name,og,ds,AGE[i],o.al[i].size,v,...rm])})})}
   download(`b2b_pendency_${t.n}_${slug(t.title)}.csv`,L);
 }
 
