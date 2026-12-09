@@ -387,6 +387,10 @@ def build(csv_path, file_name=None):
         asof = 0
         lu = find('lor_last_updated')
         vp = find('value')
+        # DC -> zone votes (same as index.html): gives each lane a type (intra / inter zone) for the focus gauges
+        zv = {}
+        zp = [(a, b) for a, b in ((pos['dest'], find('dest_zone')),
+                                  (find('Current_Location'), find('Current_Location_Zone'))) if a >= 0 and b >= 0]
 
         def code(k, v):
             m = maps[k]
@@ -429,6 +433,12 @@ def build(csv_path, file_name=None):
                 t = parse_ts(r[lu] if lu < ln else None)
                 if t > asof:
                     asof = t
+            for a, b in zp:
+                dc = js_trim(r[a]) if a < ln else ''
+                z = js_trim(r[b]) if b < ln else ''
+                if dc and z:
+                    m = zv.setdefault(dc, {})
+                    m[z] = m.get(z, 0) + 1
             N += 1
             if N % 50000 == 0:
                 log('Reading %s · %s rows' % (file_name, format(N, ',')))
@@ -444,8 +454,15 @@ def build(csv_path, file_name=None):
         for gr in glist:
             gr[ci] = re_map[gr[ci]]
     lr_val = [lrv.get(k, 0) or 0 for k in dic['lr']] if vp >= 0 else None
+    dc_zone = {}
+    for dc in sorted(zv):
+        best, bn = '', 0
+        for z, n in sorted(zv[dc].items()):
+            if n > bn:
+                best, bn = z, n
+        dc_zone[dc] = best
     return {'dic': dic, 'groups': glist, 'rg': rg, 'cols': cols, 'keep': [n for n, _ in keep], 'N': N,
-            'asof': asof, 'file': file_name, 'hasValue': vp >= 0, 'lrVal': lr_val}
+            'asof': asof, 'file': file_name, 'hasValue': vp >= 0, 'lrVal': lr_val, 'dcZone': dc_zone}
 
 
 # ---------------------------------------------------------------------------
@@ -513,7 +530,7 @@ def push_parts(out, meta, build_fn, s, e):
 def make_parts(D):
     parts = [{'kind': 'meta', 's': 0, 'e': 1, 'blob': gz({
         'v': 2, 'dic': D['dic'], 'keep': D['keep'], 'N': D['N'], 'asof': D['asof'], 'file': D['file'],
-        'hasValue': bool(D['hasValue']), 'lrVal': D['lrVal'] or None})}]
+        'hasValue': bool(D['hasValue']), 'lrVal': D['lrVal'] or None, 'dcZone': D.get('dcZone') or None})}]
     G = D['groups']
     push_parts(parts, {'kind': 'groups'},
                lambda s, e: [g[:N_IDX + 1] + [js_round2(g[9] or 0)] for g in G[s:e]], 0, len(G))
@@ -680,6 +697,7 @@ def summary(D, parts):
         format(len(D['groups']), ',')))
     log('Ageing buckets: ' + ', '.join('%s=%s' % (a, format(sum(g[N_IDX] for g in D['groups'] if g[1] == i), ','))
                                        for i, a in enumerate(D['dic']['age'])))
+    log('DCs with a zone (for lane types in the focus gauges): %d' % len(D.get('dcZone') or {}))
     if D['hasValue']:
         log('Total value: %s' % format(round(sum(g[9] for g in D['groups'])), ','))
     if D['asof']:
