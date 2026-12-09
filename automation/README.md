@@ -20,6 +20,8 @@ The script needs only `requests`, which comes with Anaconda. Nothing to `pip ins
    Exports older than 7 days are deleted.
 2. **Builds the dashboard data** from the CSV, exactly like the dashboard's "Browse file" button: same columns,
    same grouping by LR / ageing / stage / status / mode / client / lane, same compressed parts.
+   It also records each DC's zone (from `dest_zone` and `Current_Location_Zone`), which the dashboard's
+   "7. Where to focus" speedometers use to split lanes into intra-zone / inter-zone lane types.
    (Checked: on the 176,608-row file, all 36 parts are byte-for-byte identical to what the dashboard makes.)
 3. **Publishes it to Supabase**, the same way the dashboard does:
    - uploads the parts into a new folder like `u1796109761128_ab12c` in bucket `b2b-pendency`;

@@ -57,6 +57,28 @@ button,input,select{font-family:inherit}
 .seg button.on{background:linear-gradient(135deg,#8B5CF6,#D946EF);color:#fff}
 .btn{border:1px solid var(--line);background:#F4F5FA;border-radius:8px;height:27px;padding:0 11px;font-size:10.5px;font-weight:800;color:#374151;cursor:pointer;white-space:nowrap}
 .btn:hover{background:#E9EBF5}
+.agef{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:-4px 0 10px;font-size:10.5px}
+.agef>b{font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);margin-right:2px}
+.agef label{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:#F8F9FC;border-radius:999px;padding:3px 9px 3px 6px;font-weight:700;color:#374151;cursor:pointer;user-select:none}
+.agef label:has(input:checked){background:#EDE9FE;border-color:#A78BFA;color:#4C1D95}
+.agef input{margin:0;accent-color:#7C3AED}
+.agef .agx{height:22px}
+td.cl{max-width:220px;overflow:hidden;text-overflow:ellipsis}td.cl .more{color:var(--mut);font-size:10.5px}
+/* 7. focus speedometers */
+.fstart{background:#F5F3FF;border:1px solid #DDD6FE;border-radius:10px;padding:9px 12px;font-size:12px;color:#312E81;margin-bottom:12px}
+.fstart ol{margin:4px 0 0;padding-left:20px;line-height:1.6}
+.fgrp{margin-top:12px}.fh{font-size:12px;font-weight:800;margin-bottom:8px}.fh span{font-weight:600;color:var(--mut);font-size:11px;margin-left:6px}
+.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(166px,1fr));gap:10px}
+.gc{border:1px solid var(--line);border-radius:12px;padding:10px 10px 9px;background:#fff;text-align:center;cursor:pointer;transition:box-shadow .15s,border-color .15s;min-width:0;border-top:4px solid var(--gs)}
+.gc.ok{--gs:#16A34A}.gc.near{--gs:#F59E0B}.gc.bad{--gs:#DC2626}
+.gc:hover{box-shadow:0 6px 16px rgba(16,24,40,.12);border-color:#C4B5FD}
+.gt{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gsv{width:100%;max-width:170px;display:block;margin:4px auto 0}.gax{font-size:8.5px;fill:#9CA3AF}
+.gv{font-size:20px;font-weight:900;letter-spacing:-.02em;margin-top:-2px}.gv span{display:block;font-size:10px;font-weight:700;color:var(--mut);letter-spacing:0}
+.gs{display:inline-block;margin-top:5px;font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 8px}
+.gs.ok{background:#DCFCE7;color:#166534}.gs.near{background:#FEF3C7;color:#92400E}.gs.bad{background:#FEE2E2;color:#991B1B}
+.gx{font-size:10.5px;color:#4B5563;margin-top:6px;line-height:1.45}
+.fhow{margin-top:14px;font-size:11.5px;color:#374151}.fhow summary{cursor:pointer;font-weight:800}.fhow ul{margin:6px 0 0;padding-left:20px;line-height:1.6}
 .srch{height:27px;border:1px solid var(--line);border-radius:8px;padding:0 9px;font-size:11.5px;width:170px;background:#fff}
 /* column chart */
 .cols{display:flex;align-items:flex-end;gap:8px;height:200px;padding-top:20px;border-bottom:1px solid var(--line)}
@@ -300,6 +322,7 @@ td.rmc:hover .rm-add{color:#6D28D9}
   </div>
 
   <div id="tables"></div>
+  <div id="focus"></div>
 </div></div>
 
 <div class="mback" id="dm"><div class="modal">
@@ -385,6 +408,9 @@ function Builder(header){
   const groups=new Map();const cols={};keep.forEach(([n])=>cols[n]=[]);
   const lrv=new Map(); /* value is repeated on every packet row of an LR: keep it once per LR */
   let N=0,asof=0;const lu=find('lor_last_updated'),vp=find('value');
+  /* DC -> zone, voted from (Destination_dc, dest_zone) and (Current_Location, Current_Location_Zone): gives each lane a type (intra / inter zone) */
+  const zv=new Map(),zp=[[pos.dest,find('dest_zone')],[find('Current_Location'),find('Current_Location_Zone')]].filter(x=>x[0]>=0&&x[1]>=0);
+  const vote=(dc,z)=>{dc=dc==null?'':String(dc).trim();z=z==null?'':String(z).trim();if(!dc||!z)return;let m=zv.get(dc);if(!m){m=new Map();zv.set(dc,m)}m.set(z,(m.get(z)||0)+1)};
   return {
     count(){return N},
     add(r){
@@ -396,6 +422,7 @@ function Builder(header){
       gr[C.n]++;gr[C.ix].push(N);if(vp>=0){const x=num(r[vp]);gr[C.v]+=x;if(x>(lrv.get(lrv_)||0))lrv.set(lrv_,x)}
       for(const [n,i] of keep)cols[n].push(r[i]==null?'':String(r[i]));
       if(lu>=0){const t=parseTs(r[lu]);if(t>asof)asof=t}
+      for(const [a,b] of zp)vote(r[a],r[b]);
       N++;
     },
     done(file){
@@ -409,7 +436,8 @@ function Builder(header){
         const ci=C[k];for(const gr of groups.values())gr[ci]=re.get(gr[ci]);
       }
       const lrVal=vp>=0?dic.lr.map(k=>lrv.get(k)||0):null;
-      return {dic,groups:[...groups.values()],cols,keep:keep.map(x=>x[0]),N,asof,file,hasValue:vp>=0,lrVal};
+      const dcZone={};[...zv.keys()].sort().forEach(dc=>{let best='',bn=0;[...zv.get(dc)].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).forEach(([z,n])=>{if(n>bn){best=z;bn=n}});dcZone[dc]=best});
+      return {dic,groups:[...groups.values()],cols,keep:keep.map(x=>x[0]),N,asof,file,hasValue:vp>=0,lrVal,dcZone};
     }
   };
 }
@@ -504,7 +532,7 @@ function startDash(){
   DIC=D.dic;AGE=DIC.age;
   AGE_T=AGE.map((_,i)=>{const t=AGE.length>1?i/(AGE.length-1):1;const j=Math.round(1+t*(REDS.length-2));return {b:REDS[j],f:j>=6?'#fff':'#7F1D1D'}});
   resetF();
-  TB.forEach(t=>{t.view='matrix';t.q='';t.org='';t.dst='';t.rmf='';t.open=new Set();t.sort=null;t.top=t.top0});
+  TB.forEach(t=>{t.view='matrix';t.q='';t.org='';t.dst='';t.rmf='';t.cli='';t.cm='lc';t.ages=new Set();t.open=new Set();t.sort=null;t.top=t.top0});
   const ref=D.shared?new Date(D.shared.at):new Date();
   $('#pRef').textContent='🔄 Refreshed '+ref.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   $('#ageCard').style.display=can('ageing')?'':'none';$('#stageCard').style.display=can('stage')?'':'none';
@@ -635,17 +663,22 @@ function shell(){
     const tops=t.tops||(t.kind==='mx'?[]:[10,20,50,'All']);
     return `<div class="row"><div class="card" id="${t.id}"><div class="head"><div><h3>${t.n}. ${t.title}</h3><span class="sub">${t.sub}</span></div>
      <div class="tools">
-      ${t.kind==='lane'?`<select class="lsel org" title="Origin DC"></select><select class="lsel dst" title="Destination DC"></select><select class="lsel rmf" title="Lanes with or without a remark"><option value="">Remarks: all</option><option value="has">Has a remark</option><option value="none">No remark yet</option></select>`:''}
+      ${t.kind==='lane'?`<div class="seg lcm" title="One row per lane, or one row per lane and client"><button data-m="lc" class="on">Lane + client</button><button data-m="lane">Lane only</button></div><select class="lsel cli" title="Client"></select><select class="lsel org" title="Origin DC"></select><select class="lsel dst" title="Destination DC"></select><select class="lsel rmf" title="Lanes with or without a remark"><option value="">Remarks: all</option><option value="has">Has a remark</option><option value="none">No remark yet</option></select>`:''}
       ${t.kind!=='mx'?`<input class="srch" placeholder="${t.kind==='lr'?'search LR…':'search anything · DC, LR, client, remark…'}">`:''}
       ${tops.length?`<div class="seg sz">${tops.map(n=>`<button data-n="${n}" class="${n==t.top0?'on':''}">${n==='All'?'All':'Top '+n}</button>`).join('')}</div>`:''}
       ${t.kind!=='lane'?`<div class="seg vw"><button data-v="matrix" class="on">${t.kind==='lr'?'List':'Ageing matrix'}</button><button data-v="list">${t.kind==='lr'?'With ageing columns':'Pivot list'}</button></div>`:''}
       <button class="btn csv">⬇ CSV</button></div></div>
+     ${t.kind==='lane'?`<div class="agef" title="Tick one or more ageing buckets to see only that pendency in this table"><b>Ageing</b>${AGE.map((a,i)=>`<label><input type="checkbox" value="${i}">${esc(a)}</label>`).join('')}<button type="button" class="btn agx">Clear</button></div>`:''}
      <div class="tw"></div><div class="foot"></div></div></div>`}).join('');
   TB.forEach(t=>{const el=$('#'+t.id);if(!el)return;
     el.querySelectorAll('.sz button').forEach(b=>b.onclick=()=>{t.top=b.dataset.n==='All'?'All':+b.dataset.n;el.querySelectorAll('.sz button').forEach(x=>x.classList.toggle('on',x===b));renderTable(t)});
     el.querySelectorAll('.vw button').forEach(b=>b.onclick=()=>{t.view=b.dataset.v;el.querySelectorAll('.vw button').forEach(x=>x.classList.toggle('on',x===b));renderTable(t)});
     const s=el.querySelector('.srch');if(s)s.oninput=()=>{t.q=s.value.trim().toUpperCase();renderTable(t)};
-    [['org','org'],['dst','dst'],['rmf','rmf']].forEach(([c,k])=>{const x=el.querySelector('.lsel.'+c);if(x)x.onchange=()=>{t[k]=x.value;renderTable(t)}});
+    el.querySelectorAll('.lcm button').forEach(b=>b.onclick=()=>{t.cm=b.dataset.m;t.open.clear();el.querySelectorAll('.lcm button').forEach(x=>x.classList.toggle('on',x===b));renderTable(t)});
+    const ag=el.querySelector('.agef');if(ag){
+      ag.onchange=e=>{const i=+e.target.value;e.target.checked?t.ages.add(i):t.ages.delete(i);ag.classList.toggle('act',t.ages.size>0);renderTable(t)};
+      ag.querySelector('.agx').onclick=()=>{t.ages.clear();ag.querySelectorAll('input').forEach(x=>x.checked=false);ag.classList.remove('act');renderTable(t)}}
+    [['org','org'],['dst','dst'],['rmf','rmf'],['cli','cli']].forEach(([c,k])=>{const x=el.querySelector('.lsel.'+c);if(x)x.onchange=()=>{t[k]=x.value;renderTable(t)}});
     el.querySelector('.csv').onclick=()=>csvTable(t);
   });
 }
@@ -682,20 +715,24 @@ function tableData(t){
   if(t.q){const mk=k=>{const z=new Set();DIC[k].forEach((v,i)=>{if(String(v).toUpperCase().includes(t.q))z.add(i)});return z};
     H={lane:mk('lane'),client:mk('client'),stage:mk('stage'),mode:mk('mode'),status:mk('status'),lr:mk('lr')};
     DIC.lane.forEach((v,i)=>{if(!H.lane.has(i)&&rmText(v).includes(t.q))H.lane.add(i)})}
-  const m=new Map();ROWS.forEach(r=>{const lc=r[C.lane];if(!laneOk(lc))return;let part=false;
+  /* table-only filters: ageing tick boxes and the client picker; "Lane + client" gives one row per lane and client */
+  const AG=t.ages,cli=t.cli?DIC.client.indexOf(t.cli):-1,byC=t.cm!=='lane';
+  const m=new Map();ROWS.forEach(r=>{const lc=r[C.lane];if(!laneOk(lc))return;if(AG.size&&!AG.has(r[C.age]))return;if(cli>=0&&r[C.client]!==cli)return;let part=false;
     if(H&&!H.lane.has(lc)){if(H.lr.has(r[C.lr])||H.client.has(r[C.client])||H.stage.has(r[C.stage])||H.mode.has(r[C.mode])||H.status.has(r[C.status]))part=true;else return}
-    let o=m.get(lc);if(!o){o={k:lc,name:DIC.lane[lc],t:0,lrs:new Map(),hit:false,age:r[C.age],a:new Array(AGE.length).fill(0),al:AGE.map(()=>new Set())};m.set(lc,o)}
-    if(part)o.hit=true;o.t+=r[C.n];o.lrs.set(r[C.lr],(o.lrs.get(r[C.lr])||0)+r[C.n]);
+    const key=byC?lc+'|'+r[C.client]:String(lc);
+    let o=m.get(key);if(!o){o={key,k:lc,cl:byC?r[C.client]:-1,cls:new Map(),name:DIC.lane[lc],t:0,lrs:new Map(),hit:false,age:r[C.age],a:new Array(AGE.length).fill(0),al:AGE.map(()=>new Set())};m.set(key,o)}
+    if(part)o.hit=true;o.t+=r[C.n];o.lrs.set(r[C.lr],(o.lrs.get(r[C.lr])||0)+r[C.n]);o.cls.set(r[C.client],(o.cls.get(r[C.client])||0)+r[C.n]);
     o.a[r[C.age]]+=r[C.n];o.al[r[C.age]].add(r[C.lr]);if(r[C.age]>o.age)o.age=r[C.age]});
   let arr=[...m.values()];
+  arr.forEach(o=>{o.clName=o.cl>=0?DIC.client[o.cl]:[...o.cls].sort((a,b)=>b[1]-a[1]).map(([c])=>DIC.client[c]).join(', ')});
   arr.sort((a,b)=>b.t-a.t);
-  return applySort(t,arr,(o,k)=>k==='name'?o.name:k==='age'?o.age:k==='nl'?o.lrs.size:k==='rm'?((rmLatest(o.name)||{}).date||''):o.t);
+  return applySort(t,arr,(o,k)=>k==='name'?o.name:k==='cl'?o.clName:k==='age'?o.age:k==='nl'?o.lrs.size:k==='rm'?((rmLatest(o.name)||{}).date||''):o.t);
 }
 function renderTable(t){
   const el=$('#'+t.id),tw=el.querySelector('.tw'),ft=el.querySelector('.foot');
   if(t.kind==='lane')laneSelects(t,el);
   const all=tableData(t);const rows=cut(t,all);const part=!(t.top==='All'||all.length<=t.top);
-  if(!rows.length){tw.innerHTML='<div class="empty">No packets for these filters'+(t.kind==='lane'&&(t.q||t.org||t.dst||t.rmf)?' · clear the origin / destination / remarks filters or the search on this table':'')+'</div>';ft.innerHTML='';return}
+  if(!rows.length){tw.innerHTML='<div class="empty">No packets for these filters'+(t.kind==='lane'&&(t.q||t.org||t.dst||t.rmf||t.cli||t.ages.size)?' · clear the client / origin / destination / remarks / ageing filters or the search on this table':'')+'</div>';ft.innerHTML='';return}
   let h='';
   const totLbl=part?'Top '+t.top+' total':'Grand total';
   if(t.kind==='mx'&&t.view==='matrix'){
@@ -725,20 +762,27 @@ function renderTable(t){
        <tr class="tot"><td></td><td>${totLbl}</td>${AGE.map((_,i)=>dnum(rows.reduce((s,o)=>s+o.a[i],0),`${totLbl} (LRs) · ${AGE[i]}`,{...tspec,age:i})).join('')}${dnum(st,totLbl+' (LRs)',tspec)}${vt}</tr></tbody></table>`;
     }
   }else{
-    let st=0;rows.forEach(o=>st+=o.t);const tspec=part?{lane:rows.map(o=>o.k)}:{};
-    h=`<table><thead><tr><th>#</th><th data-s="name">Lane${sortArrow(t,'name')}</th><th data-s="age" title="Oldest ageing bucket in the lane · click ▸ on a lane to split it by ageing">Ageing${sortArrow(t,'age')}</th><th class="num" data-s="nl">LRs${sortArrow(t,'nl')}</th><th class="num" data-s="t">Count of packet_id${sortArrow(t,'t')}</th><th class="num" data-s="t">% share${sortArrow(t,'t')}</th><th class="rm-col" data-s="rm" title="Click a cell to add or read remarks for that lane">Remarks${sortArrow(t,'rm')}</th></tr></thead><tbody>
-      ${rows.map((o,r)=>{const op=t.open.has(o.k)||(t.q&&o.hit);const lrk=[...o.lrs.keys()];
-        let s=`<tr class="grp"><td>${r+1}</td><td class="k" data-o="${o.k}" style="cursor:pointer"><span class="tg">${op?'▾':'▸'}</span>${esc(o.name)}</td><td title="Oldest ageing in this lane">${ageTag(o.age)}</td>${dnum(o.lrs.size,'Lane '+o.name+' · LRs',{lane:o.k,lr:lrk},'','lr')}${dnum(o.t,'Lane '+o.name,{lane:o.k,lr:lrk})}<td class="num">${pct(o.t,TOT)}</td>${rmCellHTML(o.name)}</tr>`;
-        if(op)s+=o.a.map((v,i)=>[i,v]).filter(x=>x[1]).map(([i,v])=>{const al=[...o.al[i]];return `<tr class="subr"><td></td><td></td><td>${ageTag(i)}</td>${dnum(al.length,`Lane ${o.name} · ${AGE[i]} · LRs`,{lane:o.k,age:i,lr:al},'','lr')}${dnum(v,`Lane ${o.name} · ${AGE[i]}`,{lane:o.k,age:i,lr:al})}<td class="num">${pct(v,TOT)}</td><td></td></tr>`}).join('');
+    let st=0;rows.forEach(o=>st+=o.t);
+    /* drill specs carry the table's own filters (client row, client picker, ageing ticks) so the packets match the number */
+    const AGs=t.ages.size?[...t.ages]:null,cliI=t.cli?DIC.client.indexOf(t.cli):-1;
+    const xs=(o,extra)=>{const sp={lane:o.k,...extra};if(o.cl>=0)sp.client=o.cl;else if(cliI>=0)sp.client=cliI;if(AGs&&sp.age===undefined)sp.age=AGs;return sp};
+    const tspec=part?{lane:rows.map(o=>o.k),lr:[...new Set(rows.flatMap(o=>[...o.lrs.keys()]))]}:{};
+    if(AGs)tspec.age=AGs;if(cliI>=0)tspec.client=cliI;
+    const clCell=o=>{if(o.cl>=0)return `<td class="k cl" title="${esc(o.clName)}">${esc(o.clName)}</td>`;const a=[...o.cls].sort((x,y)=>y[1]-x[1]);
+      return `<td class="cl" title="${esc(a.map(([c,n])=>DIC.client[c]+' · '+fmt(n)).join('\n'))}"><b>${esc(DIC.client[a[0][0]])}</b>${a.length>1?` <span class="more">+${a.length-1} more</span>`:''}</td>`};
+    h=`<table><thead><tr><th>#</th><th data-s="name">Lane${sortArrow(t,'name')}</th><th data-s="cl" title="${t.cm==='lane'?'Biggest client in the lane · hover to see every client':'Client of this lane row'}">Client${sortArrow(t,'cl')}</th><th data-s="age" title="Oldest ageing bucket in the lane · click ▸ on a lane to split it by ageing">Ageing${sortArrow(t,'age')}</th><th class="num" data-s="nl">LRs${sortArrow(t,'nl')}</th><th class="num" data-s="t">Count of packet_id${sortArrow(t,'t')}</th><th class="num" data-s="t">% share${sortArrow(t,'t')}</th><th class="rm-col" data-s="rm" title="Click a cell to add or read remarks for that lane">Remarks${sortArrow(t,'rm')}</th></tr></thead><tbody>
+      ${rows.map((o,r)=>{const op=t.open.has(o.key)||(t.q&&o.hit);const lrk=[...o.lrs.keys()];const nm='Lane '+o.name+(o.cl>=0?' · '+o.clName:cliI>=0?' · '+t.cli:'');
+        let s=`<tr class="grp"><td>${r+1}</td><td class="k" data-o="${esc(o.key)}" style="cursor:pointer"><span class="tg">${op?'▾':'▸'}</span>${esc(o.name)}</td>${clCell(o)}<td title="Oldest ageing in this row">${ageTag(o.age)}</td>${dnum(o.lrs.size,nm+' · LRs',xs(o,{lr:lrk}),'','lr')}${dnum(o.t,nm,xs(o,{lr:lrk}))}<td class="num">${pct(o.t,TOT)}</td>${rmCellHTML(o.name)}</tr>`;
+        if(op)s+=o.a.map((v,i)=>[i,v]).filter(x=>x[1]).map(([i,v])=>{const al=[...o.al[i]];return `<tr class="subr"><td></td><td></td><td></td><td>${ageTag(i)}</td>${dnum(al.length,`${nm} · ${AGE[i]} · LRs`,xs(o,{age:i,lr:al}),'','lr')}${dnum(v,`${nm} · ${AGE[i]}`,xs(o,{age:i,lr:al}))}<td class="num">${pct(v,TOT)}</td><td></td></tr>`}).join('');
         return s}).join('')}
-      <tr class="tot"><td></td><td>${totLbl}</td><td></td><td class="num">${fmt(rows.reduce((s,o)=>s+o.lrs.size,0))}</td>${dnum(st,totLbl+' (lanes)',tspec)}<td class="num">${pct(st,TOT)}</td><td></td></tr></tbody></table>`;
+      <tr class="tot"><td></td><td>${totLbl}</td><td></td><td></td><td class="num">${fmt(rows.reduce((s,o)=>s+o.lrs.size,0))}</td>${dnum(st,totLbl+' (lanes)',tspec)}<td class="num">${pct(st,TOT)}</td><td></td></tr></tbody></table>`;
   }
   tw.innerHTML=h;
   tw.querySelectorAll('td[data-f]').forEach(td=>td.onclick=()=>setF(t.k,+td.dataset.f));
-  tw.querySelectorAll('td[data-o]').forEach(td=>td.onclick=()=>{const k=+td.dataset.o;t.open.has(k)?t.open.delete(k):t.open.add(k);renderTable(t)});
+  tw.querySelectorAll('td[data-o]').forEach(td=>td.onclick=()=>{const k=td.dataset.o;t.open.has(k)?t.open.delete(k):t.open.add(k);renderTable(t)});
   tw.querySelectorAll('td[data-rl]').forEach(td=>td.onclick=()=>rmOpen(td.dataset.rl));
   sortable(t,tw);
-  const what=t.kind==='lr'?'LRs':t.kind==='lane'?'lanes':(t.k==='client'?'clients':'rows');
+  const what=t.kind==='lr'?'LRs':t.kind==='lane'?(t.cm==='lane'?'lanes':'lane + client rows')+(t.ages.size?' · ageing: '+[...t.ages].sort((a,b)=>a-b).map(i=>AGE[i]).join(', '):''):(t.k==='client'?'clients':'rows');
   ft.innerHTML=`<span>Showing ${fmt(rows.length)} of ${fmt(all.length)} ${what} · click any number to see its packets · click a column heading to sort</span>${t.kind==='mx'&&t.view==='matrix'||t.kind==='lr'&&t.view==='list'?'<span class="legend">fewer <i></i> more packets</span>':''}`;
 }
 function download(name,L){
@@ -753,9 +797,9 @@ function csvTable(t){
   const rows=cut(t,tableData(t));const L=[];
   if(t.kind==='mx'){L.push([t.label,'Ageing','Count of packet_id']);rows.forEach(o=>o.a.forEach((v,i)=>{if(v)L.push([o.name,AGE[i],v])}))}
   else if(t.kind==='lr'){const SV=!!D.lrVal&&can('value');L.push(['lor_number','Ageing','Count of packet_id',...(SV?['Value (LR)']:[])]);rows.forEach(o=>o.a.forEach((v,i)=>{if(v)L.push([o.name,AGE[i],v,...(SV?[o.val]:[])])}))}
-  else{L.push(['Lane','Origin DC','Destination DC','Ageing','LRs','Count of packet_id','Lane remarks','Latest remark date','Latest remark','Latest remark by']);
-    rows.forEach(o=>{const [og,ds]=laneParts(o.name),l=rmLatest(o.name),n=rmList(o.name).length,rm=[n||'',l?l.date||'':'',l?String(l.text||'').replace(/\r?\n/g,' '):'',l?l.byName||l.by||'':''];
-      o.a.forEach((v,i)=>{if(v)L.push([o.name,og,ds,AGE[i],o.al[i].size,v,...rm])})})}
+  else{L.push(['Lane','Client','Origin DC','Destination DC','Ageing','LRs','Count of packet_id','Lane remarks','Latest remark date','Latest remark','Latest remark by']);
+    rows.forEach(o=>{const cl=o.cl>=0?o.clName:[...o.cls].sort((a,b)=>b[1]-a[1]).map(([c,n])=>DIC.client[c]+' ('+n+')').join('; ');const [og,ds]=laneParts(o.name),l=rmLatest(o.name),n=rmList(o.name).length,rm=[n||'',l?l.date||'':'',l?String(l.text||'').replace(/\r?\n/g,' '):'',l?l.byName||l.by||'':''];
+      o.a.forEach((v,i)=>{if(v)L.push([o.name,cl,og,ds,AGE[i],o.al[i].size,v,...rm])})})}
   download(`b2b_pendency_${t.n}_${slug(t.title)}.csv`,L);
 }
 
@@ -773,31 +817,34 @@ function openDrill(title,groups,view){
   $('#dmV').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===DM.view));
   drawDrill();$('#dm').classList.add('on');
 }
+function drillValue(idx){const L=D.cols.lor_number,V=D.cols.value,m=new Map();for(const i of idx){const x=num(V[i]);if(x>(m.get(L[i])||0))m.set(L[i],x)}let s=0;m.forEach(v=>s+=v);return s}
 function rowText(i){return D.keep.map(n=>D.cols[n][i]).join(' ').toUpperCase()}
 function drillIdx(){return DM.q?DM.idx.filter(i=>rowText(i).includes(DM.q)):DM.idx}
 function lrSummary(idx){
   const m=new Map();const col=n=>D.cols[n]||null;
-  const L=col('lor_number'),Cl=col('Client'),Ag=col('Ageing'),St=col('Lr_status'),Md=col('mode'),O=col('origin_dc'),De=col('Destination_dc'),Li=col('Current_Liablity'),Cr=col('Lr_created_date');
-  for(const i of idx){const k=L[i];let o=m.get(k);if(!o){o={lr:k,client:Cl[i],age:Ag[i],status:St[i],mode:Md[i],lane:O[i]+' → '+De[i],stg:new Map(),cr:Cr?Cr[i]:'',n:0};m.set(k,o)}
+  const L=col('lor_number'),Cl=col('Client'),Ag=col('Ageing'),St=col('Lr_status'),Md=col('mode'),O=col('origin_dc'),De=col('Destination_dc'),Li=col('Current_Liablity'),Cr=col('Lr_created_date'),V=col('value');
+  for(const i of idx){const k=L[i];let o=m.get(k);if(!o){o={lr:k,client:Cl[i],age:Ag[i],status:St[i],mode:Md[i],lane:O[i]+' → '+De[i],stg:new Map(),cr:Cr?Cr[i]:'',n:0,val:0};m.set(k,o)}
+    if(V){const x=num(V[i]);if(x>o.val)o.val=x}
     o.n++;o.stg.set(Li[i]||'(blank)',(o.stg.get(Li[i]||'(blank)')||0)+1)}
   return [...m.values()].sort((a,b)=>b.n-a.n);
 }
 function drawDrill(){
-  const idx=drillIdx();const show=SHOW.filter(n=>D.cols[n]);
+  const idx=drillIdx();const SV=!!D.cols.value&&can('value'),show=SHOW.filter(n=>D.cols[n]);
+  if(SV)show.splice(show.indexOf('packet_id')+1,0,'value'); /* value sits right beside packet_id */
   const L=D.cols.lor_number,Cl=D.cols.Client;const nLr=new Set(idx.map(i=>L[i])).size,nCl=new Set(idx.map(i=>Cl[i])).size;
-  let h=`<div class="dsum"><span><b>${fmt(idx.length)}</b> packets</span>·<span><b>${fmt(nLr)}</b> LRs</span>·<span><b>${fmt(nCl)}</b> clients</span>`;
+  let h=`<div class="dsum"><span><b>${fmt(idx.length)}</b> packets</span>·<span><b>${fmt(nLr)}</b> LRs</span>·<span><b>${fmt(nCl)}</b> clients</span>${SV?`·<span title="each LR's value counted once, however many packets it has"><b>${inr(drillValue(idx))}</b> value (unique LRs)</span>`:''}`;
   if(DM.view==='pk'){
     h+=`${idx.length>CAP?`<span>· showing the first ${fmt(CAP)} (oldest ageing first); CSV has all ${fmt(idx.length)} with every column</span>`:''}</div>
-    <div class="tw"><table><thead><tr><th>#</th>${show.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${
-      idx.slice(0,CAP).map((i,r)=>`<tr><td>${r+1}</td>${show.map(n=>{const v=D.cols[n][i];return `<td class="${/packet_id|lor_number|vehicle/.test(n)?'mono':''}">${n==='Ageing'&&AGE.indexOf(v)>=0?ageTag(AGE.indexOf(v)):esc(v||'—')}</td>`}).join('')}</tr>`).join('')
+    <div class="tw"><table><thead><tr><th>#</th>${show.map(n=>n==='value'?`<th class="num" title="Value of the packet's LR (the same on every packet of an LR)">value (LR)</th>`:`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${
+      idx.slice(0,CAP).map((i,r)=>`<tr><td>${r+1}</td>${show.map(n=>{const v=D.cols[n][i];if(n==='value')return `<td class="num" title="${esc(v)}">${v===''||v==null?'—':inr(num(v))}</td>`;return `<td class="${/packet_id|lor_number|vehicle/.test(n)?'mono':''}">${n==='Ageing'&&AGE.indexOf(v)>=0?ageTag(AGE.indexOf(v)):esc(v||'—')}</td>`}).join('')}</tr>`).join('')
       ||`<tr><td colspan="${show.length+1}" class="empty">No packets match.</td></tr>`}</tbody></table></div>`;
   }else{
     const S=lrSummary(idx);
     h+=`${S.length>CAP?`<span>· showing the ${fmt(CAP)} biggest LRs; CSV has all</span>`:''}</div>
-    <div class="tw"><table><thead><tr><th>#</th><th>lor_number</th><th>Client</th><th>Lane</th><th>Ageing</th><th>Lr_status</th><th>Mode</th><th>Pipeline stage(s)</th><th>Lr_created_date</th><th class="num">Count of packet_id</th></tr></thead><tbody>${
+    <div class="tw"><table><thead><tr><th>#</th><th>lor_number</th><th>Client</th><th>Lane</th><th>Ageing</th><th>Lr_status</th><th>Mode</th><th>Pipeline stage(s)</th><th>Lr_created_date</th><th class="num">Count of packet_id</th>${SV?'<th class="num">Value (LR)</th>':''}</tr></thead><tbody>${
       S.slice(0,CAP).map((o,r)=>`<tr><td>${r+1}</td><td class="mono">${esc(o.lr)}</td><td>${esc(o.client)}</td><td>${esc(o.lane)}</td><td>${AGE.indexOf(o.age)>=0?ageTag(AGE.indexOf(o.age)):esc(o.age)}</td><td>${esc(o.status)}</td><td>${esc(o.mode)}</td>
-        <td>${[...o.stg].sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+(o.stg.size>1?' ('+fmt(v)+')':'')).join(', ')}</td><td>${esc(o.cr||'—')}</td><td class="num"><b>${fmt(o.n)}</b></td></tr>`).join('')
-      ||'<tr><td colspan="10" class="empty">No LRs match.</td></tr>'}</tbody></table></div>`;
+        <td>${[...o.stg].sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+(o.stg.size>1?' ('+fmt(v)+')':'')).join(', ')}</td><td>${esc(o.cr||'—')}</td><td class="num"><b>${fmt(o.n)}</b></td>${SV?`<td class="num">${inr(o.val)}</td>`:''}</tr>`).join('')
+      ||`<tr><td colspan="${SV?11:10}" class="empty">No LRs match.</td></tr>`}</tbody></table></div>`;
   }
   $('#dmB').innerHTML=h;
   $('#dmCsv').textContent='⬇ CSV · '+(DM.view==='pk'?fmt(idx.length)+' packets':'LR summary');
@@ -810,9 +857,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#dm').classList.
 $('#dmCsv').onclick=()=>{
   if(!D.cols)return;
   const idx=drillIdx();const name='drill_'+slug(DM.title)+'.csv';
-  if(DM.view==='pk'){download(name,[D.keep,...idx.map(i=>D.keep.map(n=>D.cols[n][i]))])}
-  else{download(name,[['lor_number','Client','Lane','Ageing','Lr_status','mode','Pipeline stage(s)','Lr_created_date','Count of packet_id'],
-    ...lrSummary(idx).map(o=>[o.lr,o.client,o.lane,o.age,o.status,o.mode,[...o.stg.keys()].join(' | '),o.cr,o.n])])}
+  if(DM.view==='pk'){const K=D.keep.filter(n=>n!=='value');if(D.keep.includes('value'))K.splice(K.indexOf('packet_id')+1,0,'value');download(name,[K,...idx.map(i=>K.map(n=>D.cols[n][i]))])}
+  else{const SV=!!D.cols.value&&can('value');download(name,[['lor_number','Client','Lane','Ageing','Lr_status','mode','Pipeline stage(s)','Lr_created_date','Count of packet_id',...(SV?['Value (LR)']:[])],
+    ...lrSummary(idx).map(o=>[o.lr,o.client,o.lane,o.age,o.status,o.mode,[...o.stg.keys()].join(' | '),o.cr,o.n,...(SV?[o.val]:[])])])}
 };
 
 /* ======================= team sharing (Supabase) =======================
@@ -852,7 +899,7 @@ const AUTH_USERS={
   'new.person@shadowfax.in':{pass:'Welcome@123', name:'New Person', isAdmin:false, hide:['value','download']}, */
 };
 const AREAS=[{k:'value',l:'Total value KPI'},{k:'ageing',l:'Ageing chart'},{k:'stage',l:'Pipeline stage chart'},
-  {k:'t1',l:'1. LR-wise table'},{k:'t2',l:'2. Lane-wise table'},{k:'t3',l:'3. Top clients table'},{k:'t4',l:'4. Pipeline stage table'},{k:'t5',l:'5. Mode table'},{k:'t6',l:'6. LR status table'},
+  {k:'t1',l:'1. LR-wise table'},{k:'t2',l:'2. Lane-wise table'},{k:'t3',l:'3. Top clients table'},{k:'t4',l:'4. Pipeline stage table'},{k:'t5',l:'5. Mode table'},{k:'t6',l:'6. LR status table'},{k:'focus',l:'7. Focus speedometers'},
   {k:'drill',l:'Click numbers to see packets'},{k:'download',l:'CSV downloads'},{k:'remarks',l:'Add lane remarks (table 2)'}];
 const AUTH=Object.fromEntries(Object.entries(AUTH_USERS).map(([k,v])=>[k.trim().toLowerCase(),v]));
 const SESSION_KEY='b2b-pendency-user';
@@ -892,7 +939,7 @@ async function shareDataset(){
     share('busy','⏳ Preparing data for your team…');
     const c=await supa();
     const parts=[];
-    parts.push({kind:'meta',s:0,e:1,blob:await gz({v:2,dic:my.dic,keep:my.keep,N:my.N,asof:my.asof,file:my.file,hasValue:!!my.hasValue,lrVal:my.lrVal||null})});
+    parts.push({kind:'meta',s:0,e:1,blob:await gz({v:2,dic:my.dic,keep:my.keep,N:my.N,asof:my.asof,file:my.file,hasValue:!!my.hasValue,lrVal:my.lrVal||null,dcZone:my.dcZone||null})});
     await pushParts(parts,{kind:'groups'},(s,e)=>my.groups.slice(s,e).map(g=>[...g.slice(0,C.n+1),Math.round((g[C.v]||0)*100)/100]),0,my.groups.length);
     const rg=new Int32Array(my.N);my.groups.forEach((g,gi)=>{for(const i of g[C.ix])rg[i]=gi});
     await pushParts(parts,{kind:'rg'},(s,e)=>Array.from(rg.subarray(s,e)),0,my.N);
@@ -944,7 +991,7 @@ async function loadShared(){
   let meta;const gp=[];
   core.forEach((p,k)=>{if(p.kind==='meta')meta=got[k];else gp.push([p.s,got[k]])});
   const groups=[];gp.sort((a,b)=>a[0]-b[0]).forEach(([,arr])=>arr.forEach(g=>{const v=g.length>C.n+1?g[C.n+1]:0;g.length=C.n+1;g.push([],v);groups.push(g)}));
-  return {dic:meta.dic,keep:meta.keep,N:meta.N,asof:meta.asof,file:meta.file,hasValue:!!meta.hasValue,lrVal:meta.lrVal||null,groups,cols:null,shared:{at:u.created_at,parts:u.parts,loaded:false}};
+  return {dic:meta.dic,keep:meta.keep,N:meta.N,asof:meta.asof,file:meta.file,hasValue:!!meta.hasValue,lrVal:meta.lrVal||null,dcZone:meta.dcZone||null,groups,cols:null,shared:{at:u.created_at,parts:u.parts,loaded:false}};
 }
 let detailsP=null;
 function ensureDetails(){if(!detailsP)detailsP=loadDetails().catch(e=>{detailsP=null;throw e});return detailsP}
@@ -1092,6 +1139,8 @@ function laneSelects(t,el){
   const fill=(sel,set,cur,lbl)=>{if(!sel)return;if(cur)set.add(cur);
     sel.innerHTML=`<option value="">${lbl}: all</option>`+[...set].sort((a,b)=>a.localeCompare(b)).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
     sel.value=cur||'';sel.classList.toggle('act',!!cur)};
+  const Cs=new Set();ROWS.forEach(r=>{const [o,d]=laneParts(DIC.lane[r[C.lane]]);if((!t.org||o===t.org)&&(!t.dst||d===t.dst))Cs.add(DIC.client[r[C.client]])});
+  fill(el.querySelector('.lsel.cli'),Cs,t.cli,'Client');
   fill(el.querySelector('.lsel.org'),O,t.org,'Origin DC');fill(el.querySelector('.lsel.dst'),Dd,t.dst,'Destination DC');
   const rf=el.querySelector('.lsel.rmf');if(rf){rf.value=t.rmf||'';rf.classList.toggle('act',!!t.rmf)}
 }
@@ -1235,9 +1284,128 @@ $('#rmAddBtn').onclick=rmAdd;$('#rmX').onclick=rmClose;$('#rmCsv').onclick=rmExp
 $('#rmModal').onclick=e=>{if(e.target.id==='rmModal')rmClose()};
 $('#rmText').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))rmAdd()};
 
+/* ======================= 7. Where to focus · target speedometers =======================
+   Targets are the most of a group's pending that may sit in an ageing band (lower is better).
+   Change them here; the "How the targets were set" note on the dashboard explains each one. */
+const FOCUS_T={
+  old:50,      /* % of a group's pending packets aged 21+ days (surface lanes, clients, overall) */
+  oldAir:35,   /* % of air packets aged 21+ days: air is booked for a 1–2 day TAT, so it gets a tighter bar */
+  a120:15,     /* % of pending packets aged 120+ days */
+  vOld:50,     /* % of pending value (unique LRs) aged 21+ days */
+  v21:30,v90:10,v120:10 /* % of pending value in 21–90, 90–120 and 120+ days: adds up to the 50% above */
+};
+const FOCUS_AMBER=10; /* points above target that still count as "close" */
+const OLD_RE=/^(21 to|90 to|120)/;
+let LTC=null; /* lane code -> zone relation, cached per dataset */
+function laneRel(lc){
+  if(!LTC||LTC.D!==D){LTC={D,m:new Map()}}
+  let v=LTC.m.get(lc);if(v!==undefined)return v;
+  const [o,d]=laneParts(DIC.lane[lc]),Z=D.dcZone;
+  if(!Z)v='';else if(o===d)v='Same DC';else{const zo=Z[o],zd=Z[d];v=!zo||!zd?'Zone unknown':zo===zd?'Intra-zone':'Inter-zone'}
+  LTC.m.set(lc,v);return v;
+}
+const cap1=s=>String(s).charAt(0).toUpperCase()+String(s).slice(1);
+/* packets (or value) to clear so that aged/total <= target: (aged - T*total)/(1-T) */
+const toClear=(aged,tot,T)=>Math.max(0,Math.ceil((aged-T/100*tot)/(1-T/100)-1e-9));
+function gaugeSVG(cur,T){
+  const W=150,cx=75,cy=74,r=56,sw=13;
+  const pt=(v,rr)=>{const a=Math.PI*(1-Math.max(0,Math.min(100,v))/100);return [cx+rr*Math.cos(a),cy-rr*Math.sin(a)]};
+  const arc=(a,b,col)=>{if(b<=a)return '';const [x1,y1]=pt(a,r),[x2,y2]=pt(b,r);return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="${col}" stroke-width="${sw}" fill="none"/>`};
+  const am=Math.min(100,T+FOCUS_AMBER);
+  const [nx,ny]=pt(cur,r-8),[t1x,t1y]=pt(T,r-sw/2-3),[t2x,t2y]=pt(T,r+sw/2+5);
+  return `<svg viewBox="0 0 ${W} 86" class="gsv" aria-hidden="true">
+    ${arc(0,T-.6,'#BBF7D0')}${arc(T+.6,am-.6,'#FDE68A')}${arc(am+.6,100,'#FECACA')}
+    <line x1="${t1x.toFixed(1)}" y1="${t1y.toFixed(1)}" x2="${t2x.toFixed(1)}" y2="${t2y.toFixed(1)}" stroke="#1E2235" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#1E2235" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="${cx}" cy="${cy}" r="5.5" fill="#1E2235"/><circle cx="${cx}" cy="${cy}" r="2" fill="#fff"/>
+    <text x="${cx-r}" y="85" class="gax">0%</text><text x="${cx+r}" y="85" class="gax" text-anchor="end">100%</text></svg>`;
+}
+/* one speedometer card. o: {title, cur (0-100), T, sub, clear, drill, tip} */
+function gaugeCard(o){
+  const over=o.cur-o.T,st=over<=0?['ok','✓ On target']:over<=FOCUS_AMBER?['near','! Close · +'+over.toFixed(1)+' pts']:['bad','✗ Off target · +'+over.toFixed(1)+' pts'];
+  return `<div class="gc ${st[0]}" ${o.drill!=null?`data-d="${o.drill}" role="button" tabindex="0"`:''} data-tip="${esc(o.tip||'')}">
+    <div class="gt" title="${esc(o.title)}">${esc(o.title)}</div>
+    ${gaugeSVG(o.cur,o.T)}
+    <div class="gv">${o.cur.toFixed(1)}%<span>target ≤ ${o.T}%</span></div>
+    <div class="gs ${st[0]}">${st[1]}</div>
+    <div class="gx">${o.sub||''}</div></div>`;
+}
+function renderFocus(rows,tot){
+  const el=$('#focus');if(!el)return;
+  if(!can('focus')){el.innerHTML='';return}
+  if(!tot){el.innerHTML='<div class="row"><div class="card"><div class="head"><div><h3>7. Where to focus · targets</h3></div></div><div class="empty">No packets for these filters</div></div></div>';return}
+  const old=AGE.map((a,i)=>[a,i]).filter(([a])=>OLD_RE.test(a)).map(x=>x[1]),oldS=new Set(old),i120=AGE.indexOf('120+ Days');
+  const iA=(re)=>AGE.map((a,i)=>[a,i]).filter(([a])=>re.test(a)).map(x=>x[1]);
+  const b21=iA(/^21 to/),b90=iA(/^90 to/),b120=iA(/^120/);
+  const SV=!!D.lrVal&&can('value');
+  /* one pass: per client, per lane type, per LR (oldest ageing) */
+  const cl=new Map(),lt=new Map(),lr=new Map();let aged=0,a120=0;
+  for(const r of rows){const n=r[C.n],o=oldS.has(r[C.age]);if(o)aged+=n;if(r[C.age]===i120)a120+=n;
+    let c=cl.get(r[C.client]);if(!c){c={k:r[C.client],t:0,o:0,lrs:new Map()};cl.set(r[C.client],c)}c.t+=n;if(o)c.o+=n;
+    const rel=laneRel(r[C.lane]),mn=DIC.mode[r[C.mode]],key=cap1(mn)+(rel?' · '+rel:'');
+    let l=lt.get(key);if(!l){l={name:key,air:/^air$/i.test(mn),t:0,o:0,lanes:new Set(),modes:new Set()};lt.set(key,l)}l.t+=n;if(o)l.o+=n;l.lanes.add(r[C.lane]);l.modes.add(r[C.mode]);
+    const a=lr.get(r[C.lr]);if(a===undefined||r[C.age]>a)lr.set(r[C.lr],r[C.age]);
+    c.lrs.set(r[C.lr],Math.max(c.lrs.get(r[C.lr])??-1,r[C.age]))}
+  /* value by the LR's oldest ageing */
+  /* one LR worth more than half of all value would drown every value gauge: leave it out of them and say so */
+  let vT=0,vO=0,vb=new Array(AGE.length).fill(0),topV=0,topK=-1,vAll=0,skip=-1;
+  if(SV){lr.forEach((a,k)=>{const x=D.lrVal[k]||0;vAll+=x;if(x>topV){topV=x;topK=k}});if(topV>vAll*.5&&lr.size>1)skip=topK;
+    lr.forEach((a,k)=>{if(k===skip)return;const x=D.lrVal[k]||0;vT+=x;vb[a]+=x;if(oldS.has(a))vO+=x})}
+  const vsum=ix=>ix.reduce((s,i)=>s+vb[i],0);
+  const P=(a,b)=>b?a/b*100:0;
+  const S=[];
+  /* ---- overall ---- */
+  const ov=[
+    {title:'Packets aged 21+ days',cur:P(aged,tot),T:FOCUS_T.old,drill:dr('Focus · packets aged 21+ days',{age:old}),
+     sub:`<b>${fmt(aged)}</b> of ${fmt(tot)} packets`+(toClear(aged,tot,FOCUS_T.old)?` · clear <b>${fmt(toClear(aged,tot,FOCUS_T.old))}</b> to hit target`:''),tip:'Share of pending packets that are 21+ days old · click to see them'},
+    {title:'Packets aged 120+ days',cur:P(a120,tot),T:FOCUS_T.a120,drill:i120>=0?dr('Focus · packets aged 120+ days',{age:i120}):null,
+     sub:`<b>${fmt(a120)}</b> packets`+(toClear(a120,tot,FOCUS_T.a120)?` · clear <b>${fmt(toClear(a120,tot,FOCUS_T.a120))}</b> to hit target`:''),tip:'Share of pending packets that are 120+ days old · click to see them'}];
+  if(SV){ov.push({title:'Value aged 21+ days',cur:P(vO,vT),T:FOCUS_T.vOld,drill:dr('Focus · LRs aged 21+ days (value)',{age:old},'lr'),
+     sub:`<b>${inr(vO)}</b> of ${inr(vT)}`+(toClear(vO,vT,FOCUS_T.vOld)?` · clear <b>${inr(toClear(vO,vT,FOCUS_T.vOld))}</b>`:''),tip:'Each LR counted once at its oldest ageing'});
+    ov.push({title:'Value aged 120+ days',cur:P(vsum(b120),vT),T:FOCUS_T.v120,drill:b120.length?dr('Focus · LRs aged 120+ days (value)',{age:b120},'lr'):null,
+     sub:`<b>${inr(vsum(b120))}</b>`+(toClear(vsum(b120),vT,FOCUS_T.v120)?` · clear <b>${inr(toClear(vsum(b120),vT,FOCUS_T.v120))}</b>`:''),tip:'Each LR counted once at its oldest ageing'})}
+  /* ---- clients: sorted by packets to clear ---- */
+  const CL=[...cl.values()].map(c=>{let v=0,vo=0;if(SV)c.lrs.forEach((a,k)=>{if(k===skip)return;const x=D.lrVal[k]||0;v+=x;if(oldS.has(a))vo+=x});return {...c,v,vo,need:toClear(c.o,c.t,FOCUS_T.old)}}).sort((a,b)=>b.need-a.need||b.o-a.o);
+  const clOver=CL.filter(c=>c.need>0),clShow=(clOver.length?clOver:CL).slice(0,8);
+  /* ---- lane types ---- */
+  const LT=[...lt.values()].filter(l=>l.t>=Math.max(20,tot*.002)).map(l=>{const T=l.air?FOCUS_T.oldAir:FOCUS_T.old;return {...l,T,need:toClear(l.o,l.t,T)}}).sort((a,b)=>b.need-a.need||b.t-a.t);
+  /* ---- value by ageing band ---- */
+  const VB=SV?[['21 to 90 days',b21,FOCUS_T.v21],['90 to 120 days',b90,FOCUS_T.v90],['120+ days',b120,FOCUS_T.v120]].filter(x=>x[1].length).map(([n,ix,T])=>({n,ix,T,v:vsum(ix)})):[];
+  /* ---- start-here list ---- */
+  const tips=[];
+  if(clOver[0])tips.push(`<b>Client:</b> ${esc(DIC.client[clOver[0].k])}: clear <b>${fmt(clOver[0].need)}</b> aged packets (now ${P(clOver[0].o,clOver[0].t).toFixed(0)}% aged 21+)`+(clOver[1]?`, then ${esc(DIC.client[clOver[1].k])} (<b>${fmt(clOver[1].need)}</b>)`:''));
+  const ltO=LT.filter(l=>l.need>0);if(ltO[0])tips.push(`<b>Lane type:</b> ${esc(ltO[0].name)}: clear <b>${fmt(ltO[0].need)}</b> packets (now ${P(ltO[0].o,ltO[0].t).toFixed(0)}% aged 21+ vs ${ltO[0].T}%)`);
+  const vbO=VB.map(b=>({...b,need:toClear(b.v,vT,b.T)})).filter(b=>b.need>0).sort((a,b)=>b.need-a.need);
+  if(vbO[0])tips.push(`<b>Value:</b> ${inr(vbO[0].v)} sits in ${vbO[0].n}: clear <b>${inr(vbO[0].need)}</b> to bring it to ${vbO[0].T}% of value`);
+  /* ---- benchmark for the note: best quarter of volume across clients ---- */
+  const byShare=[...CL].sort((a,b)=>a.o/a.t-b.o/b.t);let acc=0,bench=null;for(const c of byShare){acc+=c.t;if(acc>=tot*.25){bench=P(c.o,c.t);break}}
+  const outl=skip>=0?`<div class="note">⚠ One LR, <b>${esc(DIC.lr[skip])}</b>, is ${inr(topV)} (${pct(topV,vAll)} of all value). It is left out of the value gauges so they show the rest of the book; check its value in the source file.</div>`:'';
+  S.push(`<div class="fgrp"><div class="fh">Overall</div><div class="gg">${ov.map(gaugeCard).join('')}</div></div>`);
+  S.push(`<div class="fgrp"><div class="fh">By client <span>aged 21+ days · target ≤ ${FOCUS_T.old}% · ${clOver.length?`${fmt(clOver.length)} of ${fmt(CL.length)} clients over target, biggest gap first`:'all clients on target'}</span></div><div class="gg">${clShow.map(c=>gaugeCard({
+     title:DIC.client[c.k],cur:P(c.o,c.t),T:FOCUS_T.old,drill:dr(`Focus · ${DIC.client[c.k]} · aged 21+ days`,{client:c.k,age:old}),
+     sub:`<b>${fmt(c.o)}</b> of ${fmt(c.t)} aged`+(c.need?` · clear <b>${fmt(c.need)}</b>`:'')+(SV?`<br>${inr(c.vo)} of ${inr(c.v)} value aged`:''),tip:'Click to see this client’s packets aged 21+ days'})).join('')}</div></div>`);
+  S.push(`<div class="fgrp"><div class="fh">By lane type <span>mode · ${D.dcZone?'origin and destination DC in the same zone or not':'re-publish the data to split by zone'} · aged 21+ days · target ≤ ${FOCUS_T.old}% surface, ≤ ${FOCUS_T.oldAir}% air</span></div><div class="gg">${LT.map(l=>gaugeCard({
+     title:l.name,cur:P(l.o,l.t),T:l.T,drill:dr(`Focus · ${l.name} lanes · aged 21+ days`,{lane:[...l.lanes],mode:[...l.modes],age:old}),
+     sub:`<b>${fmt(l.o)}</b> of ${fmt(l.t)} aged · ${fmt(l.lanes.size)} lanes`+(l.need?` · clear <b>${fmt(l.need)}</b>`:''),tip:'Click to see these packets aged 21+ days'})).join('')}</div></div>`);
+  if(SV)S.push(`<div class="fgrp"><div class="fh">By ageing value <span>share of pending value (unique LRs, each at its oldest ageing) · targets add up to ≤ ${FOCUS_T.vOld}% aged 21+</span></div><div class="gg">${VB.map(b=>{const need=toClear(b.v,vT,b.T);return gaugeCard({
+     title:'Value in '+b.n,cur:P(b.v,vT),T:b.T,drill:dr(`Focus · LRs aged ${b.n} (value)`,{age:b.ix},'lr'),sub:`<b>${inr(b.v)}</b> of ${inr(vT)}`+(need?` · clear <b>${inr(need)}</b>`:''),tip:'Click to see these LRs'})}).join('')}</div></div>`);
+  el.innerHTML=`<div class="row"><div class="card" id="t7"><div class="head"><div><h3>7. Where to focus · target speedometers</h3><span class="sub">needle = today · black tick = target · green on target, amber up to ${FOCUS_AMBER} pts over, red beyond · "clear" = aged packets (or value) to deliver or close to reach the target · click a gauge to see the packets · filters apply</span></div></div>
+    ${tips.length?`<div class="fstart"><b>Start here</b><ol>${tips.map(x=>`<li>${x}</li>`).join('')}</ol></div>`:''}
+    ${outl}${S.join('')}
+    <details class="fhow"><summary>How the targets were set</summary><ul>
+      <li><b>Aged 21+ days ≤ ${FOCUS_T.old}%</b>: today ${P(aged,tot).toFixed(0)}% of pending packets are 21+ days old.${bench!=null?` The clients holding the best quarter of the volume already run at ${bench.toFixed(0)}% or less,`:''} so ${FOCUS_T.old}% is a reachable first step. Lower it as the backlog clears.</li>
+      <li><b>Air ≤ ${FOCUS_T.oldAir}%</b>: air is booked for a 1–2 day TAT, so an air packet older than 21 days is a bigger miss than a surface one.</li>
+      <li><b>Aged 120+ days ≤ ${FOCUS_T.a120}%</b>: these are stuck or lost packets; today ${P(a120,tot).toFixed(0)}%. The target asks to close about half of them first, by delivery, RTO or write-off.</li>
+      ${SV?`<li><b>Value aged 21+ ≤ ${FOCUS_T.vOld}%</b> split as ≤ ${FOCUS_T.v21}% in 21–90 days, ≤ ${FOCUS_T.v90}% in 90–120 and ≤ ${FOCUS_T.v120}% in 120+: the same bar as packets, weighted by money, so high-value LRs come first. Each LR counts once at its oldest ageing.</li>`:''}
+      <li><b>"Clear"</b> = how many aged packets have to leave pendency for the share to reach the target, after the total also drops. Groups with very few packets are left out of the lane-type gauges.</li>
+      <li>Targets are set in <code>FOCUS_T</code> near the end of index.html and can be changed there.</li></ul></details>
+  </div></div>`;
+  el.querySelectorAll('.gc').forEach(g=>{g.onmousemove=e=>{if(g.dataset.tip)tipOn(e,esc(g.dataset.tip))};g.onmouseleave=tipOff});
+}
+
 function render(){
   DR=[];ROWS=filtered();TOT=ROWS.reduce((s,r)=>s+r[C.n],0);
-  renderKpis(ROWS,TOT);renderAge(ROWS,TOT);renderStage(ROWS,TOT);TB.forEach(t=>{if(can(t.id))renderTable(t)});
+  renderKpis(ROWS,TOT);renderAge(ROWS,TOT);renderStage(ROWS,TOT);TB.forEach(t=>{if(can(t.id))renderTable(t)});renderFocus(ROWS,TOT);
 }
 </script>
 </body>
