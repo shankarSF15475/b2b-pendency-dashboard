@@ -188,6 +188,8 @@ tr.tot td.dn{color:#111827}
 .ms.act>button{border-color:#A78BFA;background:var(--accs);color:#5B21B6}
 .msp{display:none;position:absolute;top:34px;left:0;z-index:60;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(16,24,40,.18);width:290px;max-width:86vw;padding:8px;text-transform:none;letter-spacing:0}
 .ms.open .msp{display:block}
+.tms>button{min-width:128px;max-width:190px;height:27px;font-size:11.5px}
+.tms .msp{width:270px}
 .msp input{width:100%;height:30px;border:1px solid var(--line);border-radius:7px;padding:0 8px;font-size:12px;max-width:none;min-width:0;background:#fff}
 .msa{display:flex;gap:6px;margin:6px 0}
 .msa button{flex:1;height:26px;border:1px solid var(--line);background:#F4F5FA;border-radius:6px;font-size:10.5px;font-weight:800;color:#374151;cursor:pointer}
@@ -532,7 +534,7 @@ function startDash(){
   DIC=D.dic;AGE=DIC.age;
   AGE_T=AGE.map((_,i)=>{const t=AGE.length>1?i/(AGE.length-1):1;const j=Math.round(1+t*(REDS.length-2));return {b:REDS[j],f:j>=6?'#fff':'#7F1D1D'}});
   resetF();
-  TB.forEach(t=>{t.view='matrix';t.q='';t.org='';t.dst='';t.rmf='';t.cli='';t.cm='lc';t.ages=new Set();t.open=new Set();t.sort=null;t.top=t.top0});
+  TB.forEach(t=>{t.view='matrix';t.q='';t.org=new Set();t.dst=new Set();t.rmf='';t.cli='';t.cm='lc';t.ages=new Set();t.open=new Set();t.sort=null;t.top=t.top0});
   const ref=D.shared?new Date(D.shared.at):new Date();
   $('#pRef').textContent='🔄 Refreshed '+ref.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   $('#ageCard').style.display=can('ageing')?'':'none';$('#stageCard').style.display=can('stage')?'':'none';
@@ -663,7 +665,7 @@ function shell(){
     const tops=t.tops||(t.kind==='mx'?[]:[10,20,50,'All']);
     return `<div class="row"><div class="card" id="${t.id}"><div class="head"><div><h3>${t.n}. ${t.title}</h3><span class="sub">${t.sub}</span></div>
      <div class="tools">
-      ${t.kind==='lane'?`<div class="seg lcm" title="One row per lane, or one row per lane and client"><button data-m="lc" class="on">Lane + client</button><button data-m="lane">Lane only</button></div><select class="lsel cli" title="Client"></select><select class="lsel org" title="Origin DC"></select><select class="lsel dst" title="Destination DC"></select><select class="lsel rmf" title="Lanes with or without a remark"><option value="">Remarks: all</option><option value="has">Has a remark</option><option value="none">No remark yet</option></select>`:''}
+      ${t.kind==='lane'?`<div class="seg lcm" title="One row per lane, or one row per lane and client"><button data-m="lc" class="on">Lane + client</button><button data-m="lane">Lane only</button></div><select class="lsel cli" title="Client"></select><div class="ms tms" data-k="org" title="Tick one or more origin DCs"><button type="button">Origin DC: all</button><div class="msp"><input placeholder="search origin DC…"><div class="msa"><button type="button" data-a="all">Select shown</button><button type="button" data-a="none">Clear</button></div><div class="msl"></div></div></div><div class="ms tms" data-k="dst" title="Tick one or more destination DCs"><button type="button">Destination DC: all</button><div class="msp"><input placeholder="search destination DC…"><div class="msa"><button type="button" data-a="all">Select shown</button><button type="button" data-a="none">Clear</button></div><div class="msl"></div></div></div><select class="lsel rmf" title="Lanes with or without a remark"><option value="">Remarks: all</option><option value="has">Has a remark</option><option value="none">No remark yet</option></select>`:''}
       ${t.kind!=='mx'?`<input class="srch" placeholder="${t.kind==='lr'?'search LR…':'search anything · DC, LR, client, remark…'}">`:''}
       ${tops.length?`<div class="seg sz">${tops.map(n=>`<button data-n="${n}" class="${n==t.top0?'on':''}">${n==='All'?'All':'Top '+n}</button>`).join('')}</div>`:''}
       ${t.kind!=='lane'?`<div class="seg vw"><button data-v="matrix" class="on">${t.kind==='lr'?'List':'Ageing matrix'}</button><button data-v="list">${t.kind==='lr'?'With ageing columns':'Pivot list'}</button></div>`:''}
@@ -678,7 +680,20 @@ function shell(){
     const ag=el.querySelector('.agef');if(ag){
       ag.onchange=e=>{const i=+e.target.value;e.target.checked?t.ages.add(i):t.ages.delete(i);ag.classList.toggle('act',t.ages.size>0);renderTable(t)};
       ag.querySelector('.agx').onclick=()=>{t.ages.clear();ag.querySelectorAll('input').forEach(x=>x.checked=false);ag.classList.remove('act');renderTable(t)}}
-    [['org','org'],['dst','dst'],['rmf','rmf'],['cli','cli']].forEach(([c,k])=>{const x=el.querySelector('.lsel.'+c);if(x)x.onchange=()=>{t[k]=x.value;renderTable(t)}});
+    el.querySelectorAll('.tms').forEach(ms=>{
+      const k=ms.dataset.k,inp=ms.querySelector('.msp input'),list=ms.querySelector('.msl'),lbl=k==='org'?'Origin DC':'Destination DC';
+      const shown=()=>{const q=inp.value.trim().toUpperCase();return laneDcUniverse()[k].filter(v=>!q||v.toUpperCase().includes(q))};
+      const sync=()=>{const S=t[k];ms.querySelector(':scope>button').textContent=!S.size?lbl+': all':S.size===1?[...S][0]:S.size+' selected';ms.classList.toggle('act',S.size>0)};
+      const draw=()=>{const a=shown();list.innerHTML=a.slice(0,MSCAP).map(v=>`<label><input type="checkbox" value="${esc(v)}" ${t[k].has(v)?'checked':''}>${esc(v)}</label>`).join('')+(a.length>MSCAP?`<div class="more">${fmt(a.length-MSCAP)} more · type to search</div>`:'')+(a.length?'':'<div class="more">No match</div>')};
+      ms._tsync=sync;
+      ms.querySelector(':scope>button').onclick=e=>{e.stopPropagation();const o=!ms.classList.contains('open');closeMs();if(o){ms.classList.add('open');inp.value='';draw();inp.focus()}};
+      ms.querySelector('.msp').onclick=e=>e.stopPropagation();
+      inp.oninput=draw;
+      list.onchange=e=>{const v=e.target.value;e.target.checked?t[k].add(v):t[k].delete(v);sync();renderTable(t)};
+      ms.querySelectorAll('.msa button').forEach(b=>b.onclick=()=>{if(b.dataset.a==='all')shown().forEach(v=>t[k].add(v));else t[k].clear();draw();sync();renderTable(t)});
+      sync();
+    });
+    [['rmf','rmf'],['cli','cli']].forEach(([c,k])=>{const x=el.querySelector('.lsel.'+c);if(x)x.onchange=()=>{t[k]=x.value;renderTable(t)}});
     el.querySelector('.csv').onclick=()=>csvTable(t);
   });
 }
@@ -710,7 +725,7 @@ function tableData(t){
      A lane-level hit (DC name or remark) keeps the whole lane; any other hit keeps only the matching packets. */
   const okC=new Map();
   const laneOk=c=>{let v=okC.get(c);if(v===undefined){const nm=DIC.lane[c],[o,d]=laneParts(nm),n=rmList(nm).length;
-    v=(!t.org||o===t.org)&&(!t.dst||d===t.dst)&&(!t.rmf||(t.rmf==='has'?n>0:n===0));okC.set(c,v)}return v};
+    v=(!t.org.size||t.org.has(o))&&(!t.dst.size||t.dst.has(d))&&(!t.rmf||(t.rmf==='has'?n>0:n===0));okC.set(c,v)}return v};
   let H=null;
   if(t.q){const mk=k=>{const z=new Set();DIC[k].forEach((v,i)=>{if(String(v).toUpperCase().includes(t.q))z.add(i)});return z};
     H={lane:mk('lane'),client:mk('client'),stage:mk('stage'),mode:mk('mode'),status:mk('status'),lr:mk('lr')};
@@ -732,7 +747,7 @@ function renderTable(t){
   const el=$('#'+t.id),tw=el.querySelector('.tw'),ft=el.querySelector('.foot');
   if(t.kind==='lane')laneSelects(t,el);
   const all=tableData(t);const rows=cut(t,all);const part=!(t.top==='All'||all.length<=t.top);
-  if(!rows.length){tw.innerHTML='<div class="empty">No packets for these filters'+(t.kind==='lane'&&(t.q||t.org||t.dst||t.rmf||t.cli||t.ages.size)?' · clear the client / origin / destination / remarks / ageing filters or the search on this table':'')+'</div>';ft.innerHTML='';return}
+  if(!rows.length){tw.innerHTML='<div class="empty">No packets for these filters'+(t.kind==='lane'&&(t.q||t.org.size||t.dst.size||t.rmf||t.cli||t.ages.size)?' · clear the client / origin / destination / remarks / ageing filters or the search on this table':'')+'</div>';ft.innerHTML='';return}
   let h='';
   const totLbl=part?'Top '+t.top+' total':'Grand total';
   if(t.kind==='mx'&&t.view==='matrix'){
@@ -1132,16 +1147,20 @@ $('#amCsv').onclick=()=>download('b2b_pendency_activity_log.csv',[['time','user'
 /* ======================= lane-wise table: DC filters ======================= */
 const laneParts=nm=>{const i=String(nm).indexOf(' → ');return i<0?[String(nm),'']:[nm.slice(0,i),nm.slice(i+3)]};
 /* origin / destination dropdowns: DCs on the lanes left after the top filters; each list narrows to the other's choice */
+let laneDcU=null;
+function laneDcUniverse(){
+  if(laneDcU&&laneDcU.D===D)return laneDcU;
+  const O=new Set(),Dd=new Set();DIC.lane.forEach(nm=>{const [o,d]=laneParts(nm);if(o)O.add(o);if(d)Dd.add(d)});
+  laneDcU={D,org:[...O].sort((a,b)=>a.localeCompare(b)),dst:[...Dd].sort((a,b)=>a.localeCompare(b))};
+  return laneDcU;
+}
 function laneSelects(t,el){
-  const O=new Set(),Dd=new Set(),seen=new Set();
-  ROWS.forEach(r=>{const c=r[C.lane];if(seen.has(c))return;seen.add(c);const [o,d]=laneParts(DIC.lane[c]);
-    if(!t.dst||d===t.dst)O.add(o);if(!t.org||o===t.org)Dd.add(d)});
+  el.querySelectorAll('.tms').forEach(ms=>ms._tsync&&ms._tsync());
+  const Cs=new Set();ROWS.forEach(r=>{const [o,d]=laneParts(DIC.lane[r[C.lane]]);if((!t.org.size||t.org.has(o))&&(!t.dst.size||t.dst.has(d)))Cs.add(DIC.client[r[C.client]])});
   const fill=(sel,set,cur,lbl)=>{if(!sel)return;if(cur)set.add(cur);
     sel.innerHTML=`<option value="">${lbl}: all</option>`+[...set].sort((a,b)=>a.localeCompare(b)).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
     sel.value=cur||'';sel.classList.toggle('act',!!cur)};
-  const Cs=new Set();ROWS.forEach(r=>{const [o,d]=laneParts(DIC.lane[r[C.lane]]);if((!t.org||o===t.org)&&(!t.dst||d===t.dst))Cs.add(DIC.client[r[C.client]])});
   fill(el.querySelector('.lsel.cli'),Cs,t.cli,'Client');
-  fill(el.querySelector('.lsel.org'),O,t.org,'Origin DC');fill(el.querySelector('.lsel.dst'),Dd,t.dst,'Destination DC');
   const rf=el.querySelector('.lsel.rmf');if(rf){rf.value=t.rmf||'';rf.classList.toggle('act',!!t.rmf)}
 }
 
